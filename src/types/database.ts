@@ -423,6 +423,7 @@ export type Database = {
         Row: {
           ai_draft: Json | null
           content: Json
+          design_spec: Json | null
           created_at: string
           expires_at: string | null
           first_viewed_at: string | null
@@ -440,6 +441,7 @@ export type Database = {
         Insert: {
           ai_draft?: Json | null
           content?: Json
+          design_spec?: Json | null
           created_at?: string
           expires_at?: string | null
           first_viewed_at?: string | null
@@ -457,6 +459,7 @@ export type Database = {
         Update: {
           ai_draft?: Json | null
           content?: Json
+          design_spec?: Json | null
           created_at?: string
           expires_at?: string | null
           first_viewed_at?: string | null

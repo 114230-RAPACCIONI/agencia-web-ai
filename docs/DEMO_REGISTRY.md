@@ -5,12 +5,16 @@ Fuente de verdad de qué plantilla usa cada rubro y qué firma visual tiene. **S
 ## Regla de oro
 Cada rubro tiene su propia plantilla con firma propia. Nunca se reusa la plantilla de otro rubro "porque ya existe", y nunca se arma una demo sin pasar por este registro. Dos plantillas no pueden compartir tipografía de titulares ni paleta base.
 
-**Qué significa "reusar" (aclarado por el admin el 2026-10-30):** el error es entregar la misma página con otra paleta, ya sea a dos negocios del mismo rubro o a dos rubros distintos. Cambiar solo colores no es una demo nueva: estructura, composición del hero, ritmo de secciones y motivo visual tienen que cambiar. Un rubro sin plantilla **no se bloquea**: la demo se crea igual (lane `custom`, pendiente de diseño) y se diseña una plantilla nueva a medida del rubro, con el flujo completo de `docs/DEMO_WORKFLOW.md` (todos los insumos, skills y la calidad definida), sin atajos. Rubros libres ("tecnología", "panadería", etc.) son válidos.
+**Qué significa "reusar" (aclarado por el admin el 2026-10-30):** el error es entregar la misma página con otra paleta, ya sea a dos negocios del mismo rubro o a dos rubros distintos. Cambiar solo colores no es una demo nueva: estructura, composición del hero, ritmo de secciones y motivo visual tienen que cambiar. Un rubro sin plantilla **no se bloquea ni espera a que alguien diseñe una**: la demo pasa por el **motor generativo** (lane `generated`). El proyecto produce solo una dirección de arte (`demos.design_spec`, esquema en `src/lib/demos/design-spec.ts`) y el motor la renderiza con capítulos que reaccionan al scroll. El spec es un JSON cerrado (colores hex con contraste validado, listas fijas de tipografía, portada, motivo y comportamiento de scroll); nunca lleva texto ni código. El texto sale de `DemoContent` y solo usa datos reales del lead. Rubros libres ("tecnología", "panadería", etc.) son válidos.
+
+**Estado de implementación:** fase 1 hecha (esquema, columna, validación, aprobación que cubre el spec). El render del motor, el director de arte con IA y el control de repetición son las fases 2 a 4: hasta entonces una demo `generated` no se puede ver. Mientras tanto la demo `custom` sigue sin poder pedir aprobación.
+
+**Las plantillas hechas a mano de la tabla se mantienen** para sus rubros. Las demos generadas no entran en la tabla: se registran por su spec en la base.
 
 ## Antes de pensar una demo
 1. **Rubro**: buscarlo en la tabla de abajo.
    - Existe → usar esa plantilla y variar (ver *Variación dentro del rubro*).
-   - No existe → crear plantilla nueva (paso 2). Prohibido tomar la de otro rubro.
+   - No existe → lane `generated` (motor). Prohibido tomar la plantilla de otro rubro. Una plantilla manual nueva solo se agrega si el rubro se repite lo suficiente para justificarla.
 2. **Firma nueva**: elegir tipografía de titular, paleta, composición del hero, patrón de sección y motivo animado que **no estén** en ninguna fila. Referencias: `docs/taste/`, `docs/ui-prompts/`, `docs/DESIGN_REFERENCES.md`.
 3. **Candidato**: un negocio real que no esté ya en la base (`leads.osm_id` es único) ni en la columna "Candidatos usados".
 4. **Contenido**: solo datos reales del lead. Lo que falta se reserva como espacio ("Tu foto acá"), no se inventa.

@@ -1,6 +1,6 @@
 # Flujo obligatorio para crear o cambiar una plantilla de demo
 
-Se aplica cada vez que se toca `src/components/demo/`. Los comandos son skills de Claude Code (`/impeccable <comando> <archivo>`); no corren dentro de la app. **Ningún paso se saltea ni se reemplaza por criterio propio**: si falta un insumo, se detiene el trabajo y se avisa al admin.
+Se aplica cada vez que se toca una plantilla de `src/components/demo/`. Los rubros sin plantilla **no** pasan por este flujo: los resuelve el motor generativo (lane `generated`, ver `DEMO_REGISTRY.md`). Lo que sí se verifica a mano es el motor mismo y su biblioteca de piezas. Los comandos son skills de Claude Code (`/impeccable <comando> <archivo>`); no corren dentro de la app. **Ningún paso se saltea ni se reemplaza por criterio propio**: si falta un insumo, se detiene el trabajo y se avisa al admin.
 
 ## Insumos que se leen COMPLETOS antes de diseñar
 1. `docs/DEMO_REGISTRY.md`: qué hay hecho, qué firmas están ocupadas, reglas de variación.
@@ -30,3 +30,10 @@ Se aplica cada vez que se toca `src/components/demo/`. Los comandos son skills d
 - Tope de créditos de generación por demo: el que fije el admin en `DEMO_REGISTRY.md`.
 
 Reglas: no inventar datos, testimonios ni resultados; el texto viene del lead o del import validado.
+
+## Reglas del motor generativo (de ui-ux-pro-max)
+- Narrativa por capítulos: portada con gancho, capítulos, cierre con contacto. Indicador de progreso.
+- Máximo 1 sección fija (pin). Parallax solo en capas decorativas, nunca sobre texto. 1 o 2 elementos animados por pantalla.
+- Solo `transform` y `opacity`; menos de 300 ms salvo scrub ligado al scroll; pausa fuera de pantalla.
+- Con `prefers-reduced-motion` cada capítulo se muestra en su estado final, legible, sin parallax ni scrub. El orden del DOM cuenta la historia completa sin efectos.
+- Contraste mínimo 4.5:1 (lo valida `parseDesignSpec`), botones de 44 px, espacio reservado contra saltos de layout.

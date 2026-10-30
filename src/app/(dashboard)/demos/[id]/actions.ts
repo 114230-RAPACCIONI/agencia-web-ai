@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { AiError } from "@/lib/ai/claude";
+import { generateDesignSpec } from "@/lib/ai/demo-art";
 import { generateDemoCopy, importCopy, SIMULATED_MARK } from "@/lib/ai/demo-copy";
 import { cleanReason, copyFields, wasEdited } from "@/lib/ai/corrections";
 import { requireAdmin } from "@/lib/auth";
@@ -94,9 +95,9 @@ export async function saveContent(
 export async function requestApproval(demoId: string) {
   if (!UUID.test(demoId)) return;
   const { supabase, user } = await requireAdmin();
-  // Una demo a medida sin plantilla diseñada todavía no tiene nada que mostrar: no se pide aprobación.
-  const { data: d } = await supabase.from("demos").select("template").eq("id", demoId).maybeSingle();
-  if (!d?.template) return;
+  // Sin plantilla ni dirección de arte generada no hay nada que mostrar: no se pide aprobación.
+  const { data: d } = await supabase.from("demos").select("template,design_spec").eq("id", demoId).maybeSingle();
+  if (!d?.template && !d?.design_spec) return;
   const { error } = await supabase.rpc("request_demo_approval", {
     p_demo_id: demoId,
   });
@@ -280,5 +281,36 @@ export async function importContent(
     .select("id");
   if (error || !data?.length) return { error: "No se pudo guardar el texto." };
   await audit(supabase, user.id, "demo.copy_imported", demoId);
+  return null;
+}
+
+/** Genera la dirección de arte (design_spec) para un rubro sin plantilla. Solo en borrador y sin plantilla. */
+export async function generateDesign(demoId: string): Promise<ActionState> {
+  if (!UUID.test(demoId)) return { error: "Demo inválida." };
+  const { supabase, user } = await requireAdmin();
+  const { data: demo } = await supabase
+    .from("demos")
+    .select("id,status,template,leads(id,business_name,category,city,region,address,phone)")
+    .eq("id", demoId)
+    .maybeSingle();
+  if (!demo || demo.status !== "draft" || demo.template || !demo.leads) {
+    return { error: "Solo se genera el diseño en una demo en borrador sin plantilla." };
+  }
+
+  let result;
+  try {
+    result = await generateDesignSpec(supabase, demo.leads);
+  } catch (e) {
+    return { error: e instanceof AiError ? e.message : "No se pudo generar el diseño." };
+  }
+
+  const { data, error } = await supabase
+    .from("demos")
+    .update({ design_spec: result.spec, lane: "generated" })
+    .eq("id", demoId)
+    .eq("status", "draft")
+    .select("id");
+  if (error || !data?.length) return { error: "No se pudo guardar el diseño." };
+  await audit(supabase, user.id, "demo.design_generated", demoId, { simulated: result.simulated });
   return null;
 }

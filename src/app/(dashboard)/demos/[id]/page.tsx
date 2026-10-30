@@ -8,6 +8,7 @@ import { demoStatusLabel } from "@/lib/demos/status";
 import {
   decideApproval,
   generateContent,
+  generateDesign,
   importContent,
   publishDemo,
   regenerateLink,
@@ -19,7 +20,7 @@ import {
 import { buildCopyPrompt } from "@/lib/ai/demo-copy";
 import { fetchActiveLessons } from "@/lib/ai/lessons";
 import { templateById, templateForCategory } from "@/lib/demos/templates";
-import { ContentForm, CopyImport } from "./content-form";
+import { ContentForm, CopyImport, GenerateDesign } from "./content-form";
 import { LinkPanel } from "./publish-panel";
 import {
   decideSendApproval,
@@ -109,27 +110,21 @@ export default async function DemoPage({
         className="panel space-y-3 p-6"
       >
         <h2 className="text-lg font-semibold">Flujo</h2>
-        {demo.status === "draft" && !demo.template && (
+        {demo.status === "draft" && !demo.template && !demo.design_spec && (
           <div className="space-y-3">
             <p className="text-sm">
-              <strong>Pendiente de diseño a medida.</strong> El rubro «{demo.leads?.category ?? "sin rubro"}» todavía no
-              tiene plantilla propia. No se reusa la de otro rubro: se diseña una nueva con el flujo completo de{" "}
-              <code>docs/DEMO_WORKFLOW.md</code>.
+              El rubro «{demo.leads?.category ?? "sin rubro"}» no tiene plantilla propia. La IA propone la dirección de
+              arte (paleta, tipografía, portada y movimiento al scroll) y la página se arma con el texto de la demo.
             </p>
-            <p className="panel-quiet p-3 text-sm">
-              Pedíselo a Claude Code:{" "}
-              <code className="break-words">
-                Diseñá la plantilla del rubro «{demo.leads?.category ?? ""}» para la demo de {demo.leads?.business_name ?? ""} siguiendo docs/DEMO_WORKFLOW.md
-              </code>
-            </p>
+            <GenerateDesign generate={generateDesign.bind(null, demo.id)} />
             {templateForCategory(demo.leads?.category ?? null) && (
               <form action={assignTemplate.bind(null, demo.id)}>
-                <Button type="submit">Usar la plantilla del rubro (ya existe)</Button>
+                <Button type="submit" variant="outline">Usar la plantilla del rubro (ya existe)</Button>
               </form>
             )}
           </div>
         )}
-        {demo.status === "draft" && !!demo.template && (
+        {demo.status === "draft" && (!!demo.template || !!demo.design_spec) && (
           <>
             <p className="text-sm text-muted-foreground">
               {content.reviewed
@@ -141,6 +136,9 @@ export default async function DemoPage({
                 Pedir aprobación
               </Button>
             </form>
+            {!demo.template && (
+              <GenerateDesign generate={generateDesign.bind(null, demo.id)} regenerate />
+            )}
           </>
         )}
         {demo.status === "pending_approval" && (

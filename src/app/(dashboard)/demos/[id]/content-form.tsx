@@ -237,3 +237,25 @@ export function CopyImport({
     </div>
   );
 }
+
+export function GenerateDesign({
+  generate,
+  regenerate = false,
+}: {
+  generate: (prev: ActionState) => Promise<ActionState>;
+  regenerate?: boolean;
+}) {
+  const [state, action, pending] = useActionState(generate, null);
+  return (
+    <form action={action} className="space-y-2">
+      {state?.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.error}
+        </p>
+      )}
+      <Button type="submit" variant={regenerate ? "outline" : "default"} disabled={pending}>
+        {pending ? "Generando diseño…" : regenerate ? "Regenerar diseño" : "Generar diseño con IA"}
+      </Button>
+    </form>
+  );
+}

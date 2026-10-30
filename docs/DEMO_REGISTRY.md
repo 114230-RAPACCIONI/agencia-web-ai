@@ -5,6 +5,8 @@ Fuente de verdad de qué plantilla usa cada rubro y qué firma visual tiene. **S
 ## Regla de oro
 Cada rubro tiene su propia plantilla con firma propia. Nunca se reusa la plantilla de otro rubro "porque ya existe", y nunca se arma una demo sin pasar por este registro. Dos plantillas no pueden compartir tipografía de titulares ni paleta base.
 
+**Qué significa "reusar" (aclarado por el admin el 2026-10-30):** el error es entregar la misma página con otra paleta, ya sea a dos negocios del mismo rubro o a dos rubros distintos. Cambiar solo colores no es una demo nueva: estructura, composición del hero, ritmo de secciones y motivo visual tienen que cambiar. Un rubro sin plantilla **no se bloquea**: la demo se crea igual (lane `custom`, pendiente de diseño) y se diseña una plantilla nueva a medida del rubro, con el flujo completo de `docs/DEMO_WORKFLOW.md` (todos los insumos, skills y la calidad definida), sin atajos. Rubros libres ("tecnología", "panadería", etc.) son válidos.
+
 ## Antes de pensar una demo
 1. **Rubro**: buscarlo en la tabla de abajo.
    - Existe → usar esa plantilla y variar (ver *Variación dentro del rubro*).

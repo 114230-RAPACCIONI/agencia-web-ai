@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth";
 import { demoStatusLabel } from "@/lib/demos/status";
-import { CATEGORY_SUGGESTIONS, templateForCategory } from "@/lib/demos/templates";
+import { templateForCategory } from "@/lib/demos/templates";
+import { EditLeadForm } from "./edit-form";
 import type { WebProfile } from "@/lib/leads/profile";
 import { scoreParts, webSignalsFrom } from "@/lib/leads/score";
 import { LEAD_STATUSES, statusLabel } from "@/lib/leads/status";
 import { createDemo } from "../../demos/actions";
 import { channelLabel } from "@/lib/leads/reply";
-import { analyzeWebsite, registerReply, setMeeting, suppressLead, updateCategory, updateLeadStatus } from "./actions";
+import { analyzeWebsite, registerReply, setMeeting, suppressLead, updateLead, updateLeadStatus } from "./actions";
 import { ReplyForm, SuppressForm } from "./reply-forms";
 import { createProject, decideTermsApproval, requestTermsApproval, setProjectStatus } from "./project-actions";
 import { ProjectForm } from "./project-form";
@@ -107,6 +108,13 @@ export default async function LeadPage({
           </div>
         ))}
       </dl>
+
+      <details className="panel p-6">
+        <summary className="cursor-pointer text-base font-semibold">Editar datos</summary>
+        <div className="pt-4">
+          <EditLeadForm action={updateLead.bind(null, lead.id)} lead={lead} />
+        </div>
+      </details>
 
       <section aria-labelledby="score-h" className="panel p-6">
         <h2 id="score-h" className="mb-3 text-base font-semibold">
@@ -206,31 +214,17 @@ export default async function LeadPage({
         ) : (
           <p className="text-sm text-muted-foreground">Sin demos.</p>
         )}
-        {template ? (
-          <form action={createDemo.bind(null, lead.id)}>
-            <Button type="submit" variant="outline">
-              Crear demo ({template.label})
-            </Button>
-          </form>
-        ) : (
-          <form action={updateCategory.bind(null, lead.id)} className="space-y-2">
+        <form action={createDemo.bind(null, lead.id)} className="space-y-1">
+          <Button type="submit" variant="outline">
+            {template ? `Crear demo (${template.label})` : "Crear demo a medida"}
+          </Button>
+          {!template && (
             <p className="text-sm text-muted-foreground">
-              {lead.category
-                ? `No hay plantilla para el rubro «${lead.category}».`
-                : "El prospecto no tiene rubro."}{" "}
-              Elegí uno con plantilla para crear la demo.
+              {lead.category ? `«${lead.category}» no tiene plantilla.` : "Sin rubro cargado."} Se crea la demo y queda
+              pendiente de diseño propio para este rubro.
             </p>
-            <div className="flex flex-wrap items-end gap-2">
-              <input name="category" list="rubros" required placeholder="Rubro" aria-label="Rubro" className="field w-64" />
-              <datalist id="rubros">
-                {CATEGORY_SUGGESTIONS.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-              <Button type="submit" variant="outline">Cambiar rubro</Button>
-            </div>
-          </form>
-        )}
+          )}
+        </form>
       </section>
 
       <form

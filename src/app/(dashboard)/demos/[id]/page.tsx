@@ -11,13 +11,14 @@ import {
   importContent,
   publishDemo,
   regenerateLink,
+  assignTemplate,
   requestApproval,
   revokeDemo,
   saveContent,
 } from "./actions";
 import { buildCopyPrompt } from "@/lib/ai/demo-copy";
 import { fetchActiveLessons } from "@/lib/ai/lessons";
-import { templateById } from "@/lib/demos/templates";
+import { templateById, templateForCategory } from "@/lib/demos/templates";
 import { ContentForm, CopyImport } from "./content-form";
 import { LinkPanel } from "./publish-panel";
 import {
@@ -108,7 +109,27 @@ export default async function DemoPage({
         className="panel space-y-3 p-6"
       >
         <h2 className="text-lg font-semibold">Flujo</h2>
-        {demo.status === "draft" && (
+        {demo.status === "draft" && !demo.template && (
+          <div className="space-y-3">
+            <p className="text-sm">
+              <strong>Pendiente de diseño a medida.</strong> El rubro «{demo.leads?.category ?? "sin rubro"}» todavía no
+              tiene plantilla propia. No se reusa la de otro rubro: se diseña una nueva con el flujo completo de{" "}
+              <code>docs/DEMO_WORKFLOW.md</code>.
+            </p>
+            <p className="panel-quiet p-3 text-sm">
+              Pedíselo a Claude Code:{" "}
+              <code className="break-words">
+                Diseñá la plantilla del rubro «{demo.leads?.category ?? ""}» para la demo de {demo.leads?.business_name ?? ""} siguiendo docs/DEMO_WORKFLOW.md
+              </code>
+            </p>
+            {templateForCategory(demo.leads?.category ?? null) && (
+              <form action={assignTemplate.bind(null, demo.id)}>
+                <Button type="submit">Usar la plantilla del rubro (ya existe)</Button>
+              </form>
+            )}
+          </div>
+        )}
+        {demo.status === "draft" && !!demo.template && (
           <>
             <p className="text-sm text-muted-foreground">
               {content.reviewed
@@ -260,7 +281,11 @@ export default async function DemoPage({
       <section aria-label="Vista previa" className="space-y-2">
         <h2 className="text-lg font-semibold">Vista previa</h2>
         <div className="panel overflow-hidden border border-border">
-          <DemoRenderer template={demo.template} content={demo.content} />
+          {demo.template ? (
+            <DemoRenderer template={demo.template} content={demo.content} />
+          ) : (
+            <p className="p-6 text-sm text-muted-foreground">La vista previa aparece cuando se diseñe la plantilla del rubro.</p>
+          )}
         </div>
       </section>
     </div>

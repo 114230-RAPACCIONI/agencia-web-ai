@@ -15,15 +15,16 @@ export async function createDemo(leadId: string) {
     .select("business_name,category,city,phone,address")
     .eq("id", leadId)
     .single();
-  const template = lead ? templateForCategory(lead.category) : null;
-  if (!lead || !template) return;
+  if (!lead) return;
+  // Sin plantilla para el rubro: demo "a medida" (lane custom), pendiente de diseño. No se reusa la de otro rubro.
+  const template = templateForCategory(lead.category);
 
   const { data: demo, error } = await supabase
     .from("demos")
     .insert({
       lead_id: leadId,
-      lane: "template",
-      template: template.id,
+      lane: template ? "template" : "custom",
+      template: template?.id ?? null,
       content: initialContent(lead, template),
     })
     .select("id")
@@ -35,7 +36,7 @@ export async function createDemo(leadId: string) {
     action: "demo.created",
     entity_type: "demo",
     entity_id: demo.id,
-    metadata: { lead_id: leadId, template: template.id },
+    metadata: { lead_id: leadId, template: template?.id ?? null, category: lead.category },
   });
   revalidatePath("/demos");
   redirect(`/demos/${demo.id}`);

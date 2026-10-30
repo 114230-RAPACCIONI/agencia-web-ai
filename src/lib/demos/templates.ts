@@ -139,14 +139,15 @@ export function templateById(id: string | null): Template | null {
 }
 
 /** Contenido inicial: solo datos del lead; nada inventado sobre el negocio. */
-export function initialContent(lead: LeadSeed, template: Template): DemoContent {
+export function initialContent(lead: LeadSeed, template: Template | null): DemoContent {
   const place = lead.city ? ` en ${lead.city}` : "";
+  const kind = template?.label ?? lead.category?.trim() ?? "";
   return {
     reviewed: false,
     businessName: lead.business_name,
-    tagline: `${template.label}${place}`,
+    tagline: `${kind}${place}`.trim(),
     about: "",
-    services: template.sampleServices.map((name) => ({ name, description: "" })),
+    services: (template?.sampleServices ?? []).map((name) => ({ name, description: "" })),
     hours: "",
     phone: lead.phone ?? "",
     whatsapp: "",

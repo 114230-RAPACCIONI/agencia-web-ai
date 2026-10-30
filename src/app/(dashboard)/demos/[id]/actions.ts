@@ -6,7 +6,7 @@ import { AiError } from "@/lib/ai/claude";
 import { generateDemoCopy, importCopy, SIMULATED_MARK } from "@/lib/ai/demo-copy";
 import { cleanReason, copyFields, wasEdited } from "@/lib/ai/corrections";
 import { requireAdmin } from "@/lib/auth";
-import { templateById } from "@/lib/demos/templates";
+import { templateById, templateForCategory } from "@/lib/demos/templates";
 import {
   parseDemoContent,
   parseServicesText,
@@ -94,11 +94,32 @@ export async function saveContent(
 export async function requestApproval(demoId: string) {
   if (!UUID.test(demoId)) return;
   const { supabase, user } = await requireAdmin();
+  // Una demo a medida sin plantilla diseñada todavía no tiene nada que mostrar: no se pide aprobación.
+  const { data: d } = await supabase.from("demos").select("template").eq("id", demoId).maybeSingle();
+  if (!d?.template) return;
   const { error } = await supabase.rpc("request_demo_approval", {
     p_demo_id: demoId,
   });
   if (error) return;
   await audit(supabase, user.id, "demo.approval_requested", demoId);
+}
+
+/** Una demo a medida pasa a usar la plantilla del rubro una vez que esa plantilla existe. Solo en borrador. */
+export async function assignTemplate(demoId: string) {
+  if (!UUID.test(demoId)) return;
+  const { supabase, user } = await requireAdmin();
+  const { data: d } = await supabase
+    .from("demos")
+    .select("status,template,leads(category)")
+    .eq("id", demoId)
+    .maybeSingle();
+  if (!d || d.status !== "draft" || d.template) return;
+  const t = templateForCategory(d.leads?.category ?? null);
+  if (!t) return;
+  const { error } = await supabase.from("demos").update({ template: t.id, lane: "template" }).eq("id", demoId);
+  if (error) return;
+  await audit(supabase, user.id, "demo.template_assigned", demoId, { template: t.id });
+  revalidatePath(`/demos/${demoId}`);
 }
 
 export async function decideApproval(demoId: string, approve: boolean) {

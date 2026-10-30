@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { isLeadStatus } from "@/lib/leads/status";
+import { toLeadInput } from "@/lib/leads/input";
+import type { WebProfile } from "@/lib/leads/profile";
 import { parseReply } from "@/lib/leads/reply";
 import { profileWebsite } from "@/lib/leads/profile";
 import { observationsFromProfile } from "@/lib/leads/observations";
@@ -31,22 +33,33 @@ export async function updateLeadStatus(leadId: string, formData: FormData) {
   revalidatePath("/leads");
 }
 
-/** Cambia el rubro del prospecto (define la plantilla de la demo). */
-export async function updateCategory(leadId: string, formData: FormData) {
-  if (!UUID.test(leadId)) return;
-  const category = String(formData.get("category") ?? "").trim().slice(0, 80);
-  if (!category) return;
+/** Edita los datos del prospecto. Recalcula el score con la última señal verificada de su web. */
+export async function updateLead(leadId: string, _prev: LeadActionState, form: FormData): Promise<LeadActionState> {
+  if (!UUID.test(leadId)) return { error: "Datos inválidos." };
+  const parsed = toLeadInput(Object.fromEntries(form));
+  if ("error" in parsed) return { error: parsed.error };
   const { supabase, user } = await requireAdmin();
-  const { error } = await supabase.from("leads").update({ category }).eq("id", leadId);
-  if (error) return;
+  const { data: research } = await supabase
+    .from("lead_research")
+    .select("data")
+    .eq("lead_id", leadId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const score = computeScore({ ...parsed.lead, web: webSignalsFrom(research?.data as WebProfile | undefined) });
+  const { error } = await supabase.from("leads").update({ ...parsed.lead, score }).eq("id", leadId);
+  if (error?.code === "23505") return { error: "Ya existe otro prospecto con esa web." };
+  if (error) return { error: "No se pudo guardar." };
   await supabase.from("audit_events").insert({
     actor_id: user.id,
-    action: "lead.category_changed",
+    action: "lead.edited",
     entity_type: "lead",
     entity_id: leadId,
-    metadata: { category },
+    metadata: {},
   });
   revalidatePath(`/leads/${leadId}`);
+  revalidatePath("/leads");
+  return { ok: "Guardado." };
 }
 
 /** Registra (o quita) la reunión con el prospecto; alimenta la etapa «Reunión» del embudo. */

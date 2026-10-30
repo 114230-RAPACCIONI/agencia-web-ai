@@ -31,6 +31,24 @@ export async function updateLeadStatus(leadId: string, formData: FormData) {
   revalidatePath("/leads");
 }
 
+/** Cambia el rubro del prospecto (define la plantilla de la demo). */
+export async function updateCategory(leadId: string, formData: FormData) {
+  if (!UUID.test(leadId)) return;
+  const category = String(formData.get("category") ?? "").trim().slice(0, 80);
+  if (!category) return;
+  const { supabase, user } = await requireAdmin();
+  const { error } = await supabase.from("leads").update({ category }).eq("id", leadId);
+  if (error) return;
+  await supabase.from("audit_events").insert({
+    actor_id: user.id,
+    action: "lead.category_changed",
+    entity_type: "lead",
+    entity_id: leadId,
+    metadata: { category },
+  });
+  revalidatePath(`/leads/${leadId}`);
+}
+
 /** Registra (o quita) la reunión con el prospecto; alimenta la etapa «Reunión» del embudo. */
 export async function setMeeting(leadId: string, held: boolean) {
   if (!UUID.test(leadId)) return;

@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth";
 import { demoStatusLabel } from "@/lib/demos/status";
-import { templateForCategory } from "@/lib/demos/templates";
+import { CATEGORY_SUGGESTIONS, templateForCategory } from "@/lib/demos/templates";
 import type { WebProfile } from "@/lib/leads/profile";
 import { scoreParts, webSignalsFrom } from "@/lib/leads/score";
 import { LEAD_STATUSES, statusLabel } from "@/lib/leads/status";
 import { createDemo } from "../../demos/actions";
 import { channelLabel } from "@/lib/leads/reply";
-import { analyzeWebsite, registerReply, setMeeting, suppressLead, updateLeadStatus } from "./actions";
+import { analyzeWebsite, registerReply, setMeeting, suppressLead, updateCategory, updateLeadStatus } from "./actions";
 import { ReplyForm, SuppressForm } from "./reply-forms";
 import { createProject, decideTermsApproval, requestTermsApproval, setProjectStatus } from "./project-actions";
 import { ProjectForm } from "./project-form";
@@ -213,9 +213,23 @@ export default async function LeadPage({
             </Button>
           </form>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Todavía no hay plantilla para este rubro.
-          </p>
+          <form action={updateCategory.bind(null, lead.id)} className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              {lead.category
+                ? `No hay plantilla para el rubro «${lead.category}».`
+                : "El prospecto no tiene rubro."}{" "}
+              Elegí uno con plantilla para crear la demo.
+            </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <input name="category" list="rubros" required placeholder="Rubro" aria-label="Rubro" className="field w-64" />
+              <datalist id="rubros">
+                {CATEGORY_SUGGESTIONS.map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+              <Button type="submit" variant="outline">Cambiar rubro</Button>
+            </div>
+          </form>
         )}
       </section>
 

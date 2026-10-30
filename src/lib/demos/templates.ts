@@ -103,11 +103,36 @@ export const TEMPLATES: Template[] = [
   },
 ];
 
-export function templateForCategory(category: string | null): Template | null {
-  const c = category?.trim().toLowerCase();
-  if (!c) return null;
-  return TEMPLATES.find((t) => t.categories.includes(c)) ?? null;
+/** Minúsculas, sin tildes ni signos, espacios simples: "Peluquería, unisex" → "peluqueria unisex". */
+function norm(v: string): string {
+  return v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
+
+/**
+ * Plantilla del rubro: primero coincidencia exacta con un alias; si no, el alias más largo que aparezca
+ * como palabra(s) completas dentro del rubro ("Cafetería y pastelería" → cafetería). Nunca elige por parecido vago.
+ */
+export function templateForCategory(category: string | null): Template | null {
+  const c = category ? norm(category) : "";
+  if (!c) return null;
+  for (const t of TEMPLATES) if (t.categories.some((a) => norm(a) === c)) return t;
+  let best: { t: Template; len: number } | null = null;
+  for (const t of TEMPLATES) {
+    for (const a of t.categories) {
+      const n = norm(a);
+      if (n.length >= 4 && ` ${c} `.includes(` ${n} `) && (!best || n.length > best.len)) best = { t, len: n.length };
+    }
+  }
+  return best?.t ?? null;
+}
+
+/** Rubros con plantilla, para sugerir al cargar un prospecto. */
+export const CATEGORY_SUGGESTIONS: string[] = TEMPLATES.map((t) => t.categories[0]);
 
 export function templateById(id: string | null): Template | null {
   return TEMPLATES.find((t) => t.id === id) ?? null;

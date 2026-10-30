@@ -2,15 +2,16 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
+import { CATEGORY_SUGGESTIONS } from "@/lib/demos/templates";
 import type { AddLeadState } from "./actions";
 
 const input = "field";
 
-function Field({ label, name, type = "text", required, hint }: { label: string; name: string; type?: string; required?: boolean; hint?: string }) {
+function Field({ label, name, type = "text", required, hint, list }: { label: string; name: string; type?: string; required?: boolean; hint?: string; list?: string }) {
   return (
     <label className="block space-y-1 text-sm">
       <span className="font-medium">{label}</span>
-      <input name={name} type={type} required={required} className={input} aria-describedby={hint ? `${name}-hint` : undefined} />
+      <input name={name} type={type} required={required} list={list} className={input} aria-describedby={hint ? `${name}-hint` : undefined} />
       {hint && <span id={`${name}-hint`} className="block text-muted-foreground">{hint}</span>}
     </label>
   );
@@ -37,7 +38,8 @@ export function AddLeadForm({ action }: { action: (p: AddLeadState, f: FormData)
     <form action={formAction} className="panel space-y-4 p-5">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nombre del negocio" name="business_name" required />
-        <Field label="Rubro" name="category" hint="Define la plantilla de la demo (peluquería, barbería, taller…)." />
+        <Field label="Rubro" name="category" list="rubros" hint="Define la plantilla de la demo. Elegí uno de la lista para poder crear la demo." />
+        <datalist id="rubros">{CATEGORY_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
         <Field label="Ciudad" name="city" />
         <Field label="Provincia" name="region" />
         <Field label="Dirección" name="address" />

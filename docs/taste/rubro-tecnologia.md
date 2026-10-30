@@ -1,7 +1,7 @@
 # Rubro: tecnología (servicio técnico, soporte informático, redes)
 
 Estado: **PROPUESTA, pendiente de aprobación del admin.** Todavía no hay plantilla ni fila en `DEMO_REGISTRY.md`. Plantilla prevista: `tecnologia` (`src/components/demo/tecnologia-template.tsx`).
-Caso que la origina: demo de «landing prueba» (lead de prueba, rubro «tecnologia»), con servicios reales cargados por el admin: soporte técnico, reparación de equipos, instalación de software, redes y conectividad, asesoramiento.
+Caso que la origina: demo de «landing prueba» (lead de prueba, rubro «tecnologia»). **Corrección:** los servicios que figuraban acá (soporte técnico, reparación, redes, etc.) NO los cargó el admin: los inventó la IA a partir del rubro y se tomaron por reales. Los servicios del rubro «tecnología» no están definidos; los carga el admin por negocio.
 Dirección repartida con `design-taste-frontend` (`draw.mjs --sector other --tone technical --direction dense-tiles`, seed 729462681). Candidatas descartadas: `type-only-statement` (necesita fotos grandes que no hay) y `one-motif` (el motivo sería un ícono genérico).
 
 ## Referencias

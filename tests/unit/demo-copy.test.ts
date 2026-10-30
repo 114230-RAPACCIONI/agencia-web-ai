@@ -94,6 +94,12 @@ describe("importar texto pegado (sin API)", () => {
     const raw = "Acá va:\n```json\n" + JSON.stringify(good) + "\n```";
     expect(importCopy(raw, lead, ["Frenos"]).tagline).toBe(good.tagline);
   });
+  it("sin servicios base descarta los que invente la IA y no pide inventarlos", () => {
+    const raw = JSON.stringify({ ...good, services: [{ name: "Soporte técnico", description: "x" }] });
+    expect(importCopy(raw, lead, []).services).toEqual([]);
+    expect(buildCopyPrompt(lead, [])).toContain('"services": []');
+    expect(buildCopyPrompt(lead, ["Frenos"])).toContain("exactamente los de servicios_base");
+  });
   it("rechaza texto sin JSON o con JSON roto", () => {
     expect(() => importCopy("hola", lead, [])).toThrow("JSON");
     expect(() => importCopy("{no es json}", lead, [])).toThrow("válido");

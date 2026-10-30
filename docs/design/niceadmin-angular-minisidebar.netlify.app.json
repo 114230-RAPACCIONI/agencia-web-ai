@@ -1,0 +1,61 @@
+{
+  "source": "https://niceadmin-angular-minisidebar.netlify.app/dashboards/dashboard1",
+  "tokens": {
+    "spacing": { "scale": [4, 8, 16, 24], "base_unit": 8 },
+    "typography": {
+      "families": ["Onest"],
+      "scale": [
+        { "role": "kpi-value", "size": "24px", "weight": "600", "family": "Onest" },
+        { "role": "card-title", "size": "18px", "weight": "600", "family": "Onest" },
+        { "role": "body", "size": "14px", "weight": "400", "family": "Onest" },
+        { "role": "label-badge", "size": "12px", "weight": "500", "family": "Onest" },
+        { "role": "axis-caption", "size": "11px", "weight": "400", "family": "Onest" }
+      ]
+    },
+    "colors": [
+      { "role": "surface", "value": "#FFFFFF" },
+      { "role": "page-background", "value": "#F5F5F5" },
+      { "role": "text-primary", "value": "#030E09" },
+      { "role": "text-secondary", "value": "#686E6B" },
+      { "role": "brand-dark", "value": "#165A50" },
+      { "role": "accent-lime", "value": "#C2FD75" },
+      { "role": "warning-amber", "value": "#F6B51E" },
+      { "role": "negative", "value": "#EF4444" },
+      { "role": "info-violet", "value": "#8754EC" }
+    ],
+    "radius": ["10px", "12px", "16px", "9999px"],
+    "shadows": ["0 0 2px rgba(145,158,171,0.3), 0 12px 24px -4px rgba(145,158,171,0.12)"],
+    "image_ratios": [{ "usage": "kpi-card", "ratio": "2.6:1" }, { "usage": "chart-card", "ratio": "2:1" }],
+    "grid": { "max_width": "1354px", "columns": 12, "gutter": "24px" }
+  },
+  "taste": [
+    {
+      "name": "La paleta de marca es la paleta de los datos",
+      "trigger": "Al elegir colores para barras, dona y barra de segmentos",
+      "decision": "Reusar verde oscuro, lima y ámbar de la marca en todos los gráficos, en lugar de una paleta categórica aparte",
+      "reason": "Quien mira el panel lee los gráficos y la marca como un solo sistema, y no tiene que aprender un código de color nuevo en cada widget",
+      "evidence": ["barras #165A50 + #C2FD75", "dona verde/ámbar/lima", "barra Key Insights con los mismos 3 colores"]
+    },
+    {
+      "name": "Una sola superficie saturada",
+      "trigger": "Al decidir dónde cae la primera mirada en una pantalla de 12 tarjetas",
+      "decision": "Pintar solo la tarjeta de bienvenida en #165A50 y dejar el resto blanco, en lugar de dar color a cada KPI",
+      "reason": "Con un único bloque oscuro, la vista tiene un punto de partida y el resto queda para leer cifras",
+      "evidence": ["#165A50 en 4.8% del área con fondo", "#FFFFFF en 60.9%", "la tarjeta héroe es la única sin sombra"]
+    },
+    {
+      "name": "Rail de iconos en lugar de menú con etiquetas",
+      "trigger": "Al repartir 1440px entre navegación y contenido",
+      "decision": "Un rail de ~86px solo con iconos, en lugar de un sidebar de ~260px con texto",
+      "reason": "Con 20+ destinos, el menú con texto se come casi un cuarto del ancho; el costo es que hay que aprender los iconos",
+      "evidence": ["rail ~86px", "~20 iconos sin etiqueta", "contenido de ~1354px"]
+    },
+    {
+      "name": "Separación por sombra tintada, no por borde",
+      "trigger": "Al separar tarjetas que contienen muchos números",
+      "decision": "Sombra de dos capas gris azulada y borde de 0px, en lugar de línea de 1px alrededor de cada tarjeta",
+      "reason": "Las líneas suman ruido donde ya hay ejes, leyendas y cifras; la sombra levanta la tarjeta sin dibujar otro trazo",
+      "evidence": ["border 0px", "0 0 2px rgba(145,158,171,.3) + 0 12px 24px -4px rgba(145,158,171,.12)", "gap 24px entre tarjetas"]
+    }
+  ]
+}

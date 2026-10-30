@@ -1,0 +1,26 @@
+/* Motor generativo: solo transform/opacity. Sin JS o con movimiento reducido todo queda visible. */
+.gd [data-armed="true"][data-reveal] > * {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 280ms ease-out, transform 280ms ease-out;
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+.gd [data-armed="true"][data-reveal][data-in="true"] > * {
+  opacity: 1;
+  transform: none;
+}
+.gd [data-reveal="stagger"] > :nth-child(1) { --i: 0; }
+.gd [data-reveal="stagger"] > :nth-child(2) { --i: 1; }
+.gd [data-reveal="stagger"] > :nth-child(3) { --i: 2; }
+.gd [data-reveal="stagger"] > :nth-child(4) { --i: 3; }
+.gd [data-reveal="stagger"] > :nth-child(5) { --i: 4; }
+.gd [data-reveal="stagger"] > :nth-child(6) { --i: 5; }
+.gd [data-reveal="stagger"] > :nth-child(7) { --i: 6; }
+@media (prefers-reduced-motion: reduce) {
+  .gd [data-armed="true"][data-reveal] > * {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+.gd a, .gd button { min-height: 44px; }

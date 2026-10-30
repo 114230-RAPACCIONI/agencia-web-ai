@@ -50,7 +50,7 @@ export default async function DemoPage({
   const { supabase } = await requireAdmin();
   const { data: demo } = await supabase
     .from("demos")
-    .select("id,status,template,content,ai_draft,expires_at,lead_id,view_count,last_viewed_at,leads(id,business_name,category,city,region,address,phone)")
+    .select("id,status,template,design_spec,content,ai_draft,expires_at,lead_id,view_count,last_viewed_at,leads(id,business_name,category,city,region,address,phone)")
     .eq("id", id)
     .maybeSingle();
   if (!demo) notFound();
@@ -281,8 +281,8 @@ export default async function DemoPage({
       <section aria-label="Vista previa" className="space-y-2">
         <h2 className="text-lg font-semibold">Vista previa</h2>
         <div className="panel overflow-hidden border border-border">
-          {demo.template ? (
-            <DemoRenderer template={demo.template} content={demo.content} />
+          {demo.template || demo.design_spec ? (
+            <DemoRenderer template={demo.template} content={demo.content} designSpec={demo.design_spec} />
           ) : (
             <p className="p-6 text-sm text-muted-foreground">La vista previa aparece cuando se diseñe la plantilla del rubro.</p>
           )}

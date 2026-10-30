@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("next/font/local", () => ({ default: () => ({ variable: "font-var", className: "font-cls" }) }));
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "font-var", className: "font-cls", style: { fontFamily: "font-family" } }) }));
 
 import { DemoRenderer } from "@/components/demo/render";
 import { TEMPLATES } from "@/lib/demos/templates";

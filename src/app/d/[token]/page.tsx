@@ -35,10 +35,10 @@ async function Demo({ params }: { params: Promise<{ token: string }> }) {
     { auth: { persistSession: false, autoRefreshToken: false } },
   );
   const { data } = await supabase.rpc("get_published_demo", { p_token: token });
-  const demo = data as { template: string | null; content: unknown } | null;
+  const demo = data as { template: string | null; content: unknown; design_spec?: unknown } | null;
   if (!demo) notFound();
   // Las vistas previas de WhatsApp/mail y los buscadores no cuentan como apertura.
   const ua = (await headers()).get("user-agent") ?? "";
   if (ua && !BOT.test(ua)) await supabase.rpc("record_demo_view", { p_token: token });
-  return <DemoRenderer template={demo.template} content={demo.content} />;
+  return <DemoRenderer template={demo.template} content={demo.content} designSpec={demo.design_spec} />;
 }

@@ -1,4 +1,6 @@
 import { parseDemoContent } from "@/lib/demos/content";
+import { parseDesignSpec } from "@/lib/demos/design-spec";
+import { GeneratedDemo } from "./generated/engine";
 import { ConstructoraTemplate } from "./constructora-template";
 import { InmobiliariaTemplate } from "./inmobiliaria-template";
 import { ClinicaTemplate } from "./clinica-template";
@@ -17,10 +19,17 @@ import { TallerTemplate } from "./taller-template";
 export function DemoRenderer({
   template,
   content,
+  designSpec,
 }: {
   template: string | null;
   content: unknown;
+  designSpec?: unknown;
 }) {
+  if (!template && designSpec) {
+    // Un spec inválido no se renderiza: mejor aviso que una página rota.
+    const r = parseDesignSpec(designSpec);
+    if (r.ok) return <GeneratedDemo spec={r.spec} content={content} />;
+  }
   const parsed = parseDemoContent(content);
   switch (template) {
     case "taller":

@@ -49,6 +49,13 @@ src/components/demo/custom/*/.impeccable/
 src/components/demo/custom/*/assets/
 .impeccable/panel/
 
+# sitio estático de las demos: lo arma npm run demos:subir
+/sitio-demos/.next/
+/sitio-demos/out/
+/sitio-demos/.data/
+/sitio-demos/.wrangler/
+/.wrangler/
+
 # capturas de verificación de demos y cachés de Python de las skills
 .verify/
 __pycache__/

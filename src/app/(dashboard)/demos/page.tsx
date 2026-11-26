@@ -9,6 +9,7 @@ import { Vidriera } from "@/components/dashboard/vidriera";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth";
 import { parseDemoContent } from "@/lib/demos/content";
+import { DEPLOY_CMD, pendingDeploy } from "@/lib/demos/site";
 import {
   DEMO_FILTERS,
   approvalByMessage,
@@ -26,6 +27,9 @@ import { dayMonth, leadMeta } from "@/lib/ui/today";
 import { cn } from "@/lib/utils";
 
 const LIMIT = 100;
+
+/** Componente de servidor: se arma una vez por pedido, así que "ahora" es la hora del pedido. */
+const requestTime = () => Date.now();
 
 type Row = {
   id: string;
@@ -70,7 +74,9 @@ export default async function DemosPage({ searchParams }: { searchParams: Promis
   };
   const count = (f: DemoFilter | null) => where(supabase.from("demos").select("id", { count: "exact", head: true }), f);
 
-  const [list, all, ...byFilter] = await Promise.all([
+  const [site, list, all, ...byFilter] = await Promise.all([
+    // Lo que está o debería estar en el sitio: alcanza para saber si hace falta una subida.
+    supabase.from("demos").select("status,public_slug,live_slug,expires_at").or("status.eq.published,live_slug.not.is.null"),
     where(
       supabase
         .from("demos")
@@ -113,6 +119,8 @@ export default async function DemosPage({ searchParams }: { searchParams: Promis
   const pendingDesign = byFilter[0].count ?? 0;
   const shown = filter ? (list.count ?? rows.length) : total;
   const partial = !list.error && [convs, sendAps].some((r) => r.error);
+  const deploy = pendingDeploy(site.data ?? [], requestTime());
+  const deployParts = [deploy.up && `${deploy.up} para subir`, deploy.down && `${deploy.down} para bajar`].filter(Boolean);
 
   const columns: Column<Row>[] = [
     {
@@ -212,6 +220,15 @@ export default async function DemosPage({ searchParams }: { searchParams: Promis
       />
 
       {total > 0 && <FilterBar label="Filtrar por estado" options={options} current={filter ?? "all"} className="mb-4" />}
+
+      {deployParts.length > 0 && (
+        <p role="status" className="mb-4 rounded-control border border-line bg-surface px-4 py-3 text-sm">
+          <b className="font-semibold">El sitio de las demos no está al día: {deployParts.join(" y ")}.</b>{" "}
+          <span className="text-ink-2">
+            Corré <code className="font-mono">{DEPLOY_CMD}</code> para que los links anden.
+          </span>
+        </p>
+      )}
 
       {partial && (
         <p role="alert" className="mb-4 rounded-control border border-danger-line bg-danger-bg px-4 py-3 text-sm font-semibold text-danger">

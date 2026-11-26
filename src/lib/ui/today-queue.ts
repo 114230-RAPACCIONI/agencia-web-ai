@@ -64,7 +64,16 @@ export type QueueProject = {
   leads: LeadRef;
 };
 
-export type PublishedDemo = { id: string; lead_id: string; custom_page: string | null; template?: string | null };
+export type PublishedDemo = {
+  id: string;
+  lead_id: string;
+  custom_page: string | null;
+  template?: string | null;
+  /** Para saber si su link ya anda (ver `siteState`). */
+  public_slug?: string | null;
+  live_slug?: string | null;
+  expires_at?: string | null;
+};
 
 export type QueueInput = {
   demos: readonly QueueDemo[];

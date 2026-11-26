@@ -13,8 +13,8 @@ import { RowBody } from "./row";
 type Sent = { row: ApprovalRow; href?: string };
 
 /**
- * Los mensajes firmados se mandan de a uno. Lo recién mandado queda a la vista con su link aunque
- * la lista se refresque y la fila ya no venga: si se pierde el link, hay que redactar otro mensaje.
+ * Los mensajes firmados se mandan de a uno. Lo recién mandado queda a la vista con el botón para abrir
+ * la app aunque la lista se refresque y la fila ya no venga.
  * Lo mandado sin confirmar pide el "¿Salió?".
  */
 export function SendList({ rows, paused, empty }: { rows: readonly ApprovalRow[]; paused: boolean; empty: ReactNode }) {
@@ -64,16 +64,17 @@ export function SendList({ rows, paused, empty }: { rows: readonly ApprovalRow[]
                       >
                         Abrir y mandar ahora <ExternalLink className="size-4" aria-hidden />
                       </a>
-                      <span className="text-ink-2">Quedó como enviado. Si cerrás esta pantalla sin abrirlo, el link se pierde y hay que redactar otro mensaje.</span>
+                      <span className="text-ink-2">Quedó como enviado. Si cerrás esta pantalla sin abrirlo, marcá abajo que no salió.</span>
                     </div>
                   )}
                   <SentCheck messageId={r.messageId ?? r.id} name={r.name} onDone={() => keep(r)} />
                 </div>
               ) : (
                 <div className="grid justify-items-start gap-1.5">
-                  <Button type="button" variant="firma" disabled={paused || busy !== null} onClick={() => send(r)}>
+                  <Button type="button" variant="firma" disabled={paused || !!r.offline || busy !== null} onClick={() => send(r)}>
                     {busy === r.id ? "Preparando…" : `Mandar por ${channel}`}
                   </Button>
+                  {r.offline && <p className="text-sm text-ink-2">{r.offline}</p>}
                   {errors[r.id] && (
                     <p role="alert" className="text-sm font-semibold text-danger">
                       {errors[r.id]}

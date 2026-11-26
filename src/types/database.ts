@@ -441,7 +441,9 @@ export type Database = {
           lane: string
           last_viewed_at: string | null
           lead_id: string
+          live_slug: string | null
           preview_token_hash: string | null
+          public_slug: string | null
           published_at: string | null
           status: string
           template: string | null
@@ -460,7 +462,9 @@ export type Database = {
           lane?: string
           last_viewed_at?: string | null
           lead_id: string
+          live_slug?: string | null
           preview_token_hash?: string | null
+          public_slug?: string | null
           published_at?: string | null
           status?: string
           template?: string | null
@@ -479,7 +483,9 @@ export type Database = {
           lane?: string
           last_viewed_at?: string | null
           lead_id?: string
+          live_slug?: string | null
           preview_token_hash?: string | null
+          public_slug?: string | null
           published_at?: string | null
           status?: string
           template?: string | null
@@ -943,6 +949,7 @@ export type Database = {
         Returns: undefined
       }
       record_demo_view: { Args: { p_token: string }; Returns: undefined }
+      record_demo_view_slug: { Args: { p_slug: string }; Returns: undefined }
       request_demo_approval: { Args: { p_demo_id: string }; Returns: string }
       request_terms_approval: {
         Args: { p_project_id: string }

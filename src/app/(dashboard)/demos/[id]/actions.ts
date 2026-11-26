@@ -1,6 +1,6 @@
 "use server";
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { AiError } from "@/lib/ai/claude";
 import { generateDemoCopy, importCopy, SIMULATED_MARK } from "@/lib/ai/demo-copy";
@@ -8,6 +8,7 @@ import { cleanReason, copyFields, wasEdited } from "@/lib/ai/corrections";
 import { requireAdmin } from "@/lib/auth";
 import { customPageMeta } from "@/components/demo/custom/metas";
 import { pageFitsLead } from "@/lib/demos/signature";
+import { demoLink } from "@/lib/demos/site";
 import { templateById } from "@/lib/demos/templates";
 import {
   parseDemoContent,
@@ -122,14 +123,21 @@ export async function decideApproval(demoId: string, approve: boolean) {
   );
 }
 
-/** Publica con token nuevo. El token en claro se devuelve una sola vez; en la base queda su hash. */
+/** El link fijo de la demo en el sitio estático: 16 bytes al azar, 22 caracteres. */
+const newSlug = () => randomBytes(16).toString("base64url");
+
+const linkOf = (slug: string): ActionState => {
+  const link = demoLink(slug);
+  return link ? { link } : { error: "Falta configurar DEMOS_SITE_URL: no se puede armar el link." };
+};
+
+/** Publica con un link fijo nuevo. El link anda recién cuando se sube el sitio (npm run demos:subir). */
 export async function publishDemo(
   demoId: string,
 ): Promise<ActionState> {
   if (!UUID.test(demoId)) return { error: "Demo inválida." };
   const { supabase, user } = await requireAdmin();
-  const token = randomBytes(32).toString("base64url");
-  const hash = createHash("sha256").update(token).digest("hex");
+  const slug = newSlug();
   const expires = new Date(Date.now() + LINK_DAYS * 86_400_000).toISOString();
 
   // Si no hay aprobación vigente con el hash exacto, el trigger de la base rechaza esto.
@@ -137,7 +145,8 @@ export async function publishDemo(
     .from("demos")
     .update({
       status: "published",
-      preview_token_hash: hash,
+      public_slug: slug,
+      preview_token_hash: null,
       expires_at: expires,
     })
     .eq("id", demoId)
@@ -154,22 +163,20 @@ export async function publishDemo(
   await audit(supabase, user.id, "demo.published", demoId, {
     expires_at: expires,
   });
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
-  return { link: `${base}/d/${token}` };
+  return linkOf(slug);
 }
 
-/** Link nuevo para una demo ya publicada (el anterior deja de funcionar). */
+/** Link nuevo para una demo ya publicada. El anterior sigue online hasta la próxima subida. */
 export async function regenerateLink(
   demoId: string,
 ): Promise<ActionState> {
   if (!UUID.test(demoId)) return { error: "Demo inválida." };
   const { supabase, user } = await requireAdmin();
-  const token = randomBytes(32).toString("base64url");
-  const hash = createHash("sha256").update(token).digest("hex");
+  const slug = newSlug();
   const expires = new Date(Date.now() + LINK_DAYS * 86_400_000).toISOString();
   const { data, error } = await supabase
     .from("demos")
-    .update({ preview_token_hash: hash, expires_at: expires })
+    .update({ public_slug: slug, preview_token_hash: null, expires_at: expires })
     .eq("id", demoId)
     .eq("status", "published")
     .select("id");
@@ -177,8 +184,7 @@ export async function regenerateLink(
   await audit(supabase, user.id, "demo.link_regenerated", demoId, {
     expires_at: expires,
   });
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
-  return { link: `${base}/d/${token}` };
+  return linkOf(slug);
 }
 
 export async function revokeDemo(demoId: string) {
@@ -186,7 +192,7 @@ export async function revokeDemo(demoId: string) {
   const { supabase, user } = await requireAdmin();
   const { data, error } = await supabase
     .from("demos")
-    .update({ status: "revoked", preview_token_hash: null })
+    .update({ status: "revoked", preview_token_hash: null, public_slug: null })
     .eq("id", demoId)
     .eq("status", "published")
     .select("id");

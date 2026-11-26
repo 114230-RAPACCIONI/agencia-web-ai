@@ -25,6 +25,11 @@ Se aplica cada vez que se toca una plantilla de `src/components/demo/`. Los rubr
 9. **Verificar en pantalla** (Playwright, escritorio 1200 y móvil 390) cada sección. Sin captura no está terminado.
 10. `npm run lint`, `typecheck`, `test`, `build`. Registrar la fila en `DEMO_REGISTRY.md` y el `rubro-<id>.md` en el mismo cambio.
 
+## Publicar y mandar
+1. En el panel: pedir la aprobación, aprobar y publicar. La demo recibe su link fijo (`<DEMOS_SITE_URL>/<slug>/`), que todavía no anda: queda en "Falta subir".
+2. `npm run demos:subir` arma el sitio estático y lo sube a Cloudflare Pages (`docs/DEPLOYMENT.md`). En local, `npm run demos:subir -- --local` y `npm run demos:ver` (`http://localhost:8788`).
+3. Abrir el link en el celular y revisar la vista previa en WhatsApp. Con la demo "En la web", el botón Mandar se habilita.
+- Renovar el link cambia el slug: hay que volver a subir antes de mandar. Revocar, o que venza, la deja en "Falta bajar" hasta la próxima subida.
 ## Política de imágenes
 - **Fotos del negocio** (local, equipo, producto, platos, habitaciones): solo las que el negocio entregue o que el admin suba para el link privado. Nunca generadas ni de stock presentadas como suyas.
 - **Ambiente** (luz, texturas, vapor, cielo, loops de fondo): generado con `higgsfield-generate` o banco curado (Unsplash/Pexels, sin atribución obligatoria) o `assets.mjs` del skill de diseño. Registrar origen y licencia.

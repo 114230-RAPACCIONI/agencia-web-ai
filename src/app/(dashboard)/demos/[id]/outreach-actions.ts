@@ -1,8 +1,8 @@
 "use server";
 
-import { createHash, randomBytes } from "node:crypto";
 import { refresh, revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { DEPLOY_CMD, demoLink, siteState } from "@/lib/demos/site";
 import { angleFor } from "@/lib/outreach/angle";
 import {
   bodyProblem,
@@ -170,7 +170,7 @@ export async function decideSendApproval(demoId: string, messageId: string, appr
 }
 
 /**
- * Genera un link nuevo, arma el texto final y marca el mensaje como enviado (manual).
+ * Arma el texto final con el link fijo de la demo (tiene que estar subida) y marca el mensaje como enviado (manual).
  * El trigger de la base exige aprobación vigente con el hash exacto y envíos no pausados.
  */
 export async function sendMessage(demoId: string, messageId: string): Promise<OutreachState> {
@@ -185,18 +185,28 @@ export async function sendMessage(demoId: string, messageId: string): Promise<Ou
   if ("error" in sup) return { error: sup.error };
   if (sup.blocked) return { error: "Este contacto está en la lista de bajas. No se le escribe." };
 
-  const token = randomBytes(32).toString("base64url");
-  const expires = new Date(Date.now() + LINK_DAYS * 86_400_000).toISOString();
-  const { data: demo } = await a.supabase
+  const { data: d } = await a.supabase
     .from("demos")
-    .update({ preview_token_hash: createHash("sha256").update(token).digest("hex"), expires_at: expires })
+    .select("status,public_slug,live_slug,expires_at")
     .eq("id", demoId)
     .eq("lead_id", conv.lead_id)
-    .eq("status", "published")
-    .select("id");
-  if (!demo?.length) return { error: "La demo no está publicada." };
+    .maybeSingle();
+  if (!d || d.status !== "published" || !d.public_slug) return { error: "La demo no está publicada." };
+  const site = siteState(d, Date.now());
+  if (site !== "en_la_web") return { error: site === "falta_subir" ? `La demo todavía no está subida: corré ${DEPLOY_CMD}.` : "El link de la demo venció. Generá uno nuevo y subilo." };
+  const link = demoLink(d.public_slug);
+  if (!link) return { error: "Falta configurar DEMOS_SITE_URL: no se puede armar el link." };
 
-  const link = `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/d/${token}`;
+  // El link es fijo: mandar no lo cambia, solo le da al prospecto 14 días desde hoy para verlo.
+  const expires = new Date(Math.max(Date.parse(d.expires_at ?? "") || 0, Date.now() + LINK_DAYS * 86_400_000)).toISOString();
+  const { data: demo } = await a.supabase
+    .from("demos")
+    .update({ expires_at: expires })
+    .eq("id", demoId)
+    .eq("status", "published")
+    .eq("public_slug", d.public_slug)
+    .select("id");
+  if (!demo?.length) return { error: "La demo cambió mientras mandabas. Recargá la página." };
   const href = sendHref(
     conv.channel,
     to,

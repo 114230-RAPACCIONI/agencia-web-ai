@@ -102,7 +102,7 @@ function channelAction(channels: readonly ChannelState[]): DemoNextAction {
   return {
     key: "draft_message",
     title: "Redactar el primer mensaje",
-    detail: "La demo está publicada. El link se genera recién al mandar el mensaje.",
+    detail: "La demo está publicada. El link se agrega al mandar el mensaje.",
     emphasis: "normal",
     step: 4,
   };
@@ -146,7 +146,7 @@ export function demoNextAction(d: DemoInput): DemoNextAction {
       return {
         key: "publish",
         title: "Publicar la demo",
-        detail: "Genera un link que vence a los 14 días.",
+        detail: "Le da un link fijo que vence a los 14 días. Anda cuando subís el sitio.",
         emphasis: "firma",
         step: 3,
       };

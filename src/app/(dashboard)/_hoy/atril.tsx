@@ -10,6 +10,7 @@ import { requireAdmin } from "@/lib/auth";
 import { buildDesignBrief } from "@/lib/demos/brief";
 import { loadRubroNotes } from "@/lib/demos/rubro-notes-file";
 import { parseDemoContent } from "@/lib/demos/content";
+import { SITE_TEXT, siteState } from "@/lib/demos/site";
 import { templateById } from "@/lib/demos/templates";
 import { LINK_MARK } from "@/lib/outreach/message";
 import { CHANNEL_LABEL, dayMonth, deadline, missingLine, when, type Selection, type ShopState } from "@/lib/ui/today";
@@ -118,7 +119,7 @@ async function DemoAtril({ a, id, now }: { a: Admin; id: string; now: number }) 
   const { data: d } = await a.supabase
     .from("demos")
     .select(
-      "id,status,custom_page,template,design_spec,content,expires_at,view_count,lead_id,leads(business_name,category,city,region,address,phone,email,website_url,has_website)",
+      "id,status,custom_page,template,design_spec,content,expires_at,public_slug,live_slug,view_count,lead_id,leads(business_name,category,city,region,address,phone,email,website_url,has_website)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -168,7 +169,7 @@ async function DemoAtril({ a, id, now }: { a: Admin; id: string; now: number }) 
         facts={[
           ["Diseño", design(d)],
           ["Contenido", contenido],
-          ["Link", "14 días desde que publicás, se muestra una sola vez"],
+          ["Link", "Fijo, 14 días desde que publicás. Anda cuando lo subís"],
           ["Tu firma", expired ? "Venció: rechazala y pedila de nuevo" : `${dl.text.replace(/^vence/, "Vence")} si no la usás`],
         ]}
       >
@@ -183,7 +184,7 @@ async function DemoAtril({ a, id, now }: { a: Admin; id: string; now: number }) 
       <NextAction
         emphasis="firma"
         title={`Publicar la demo de ${name}`}
-        detail="Ya está firmada. Publicar genera un link que vence a los 14 días."
+        detail="Ya está firmada. Publicar le da un link fijo que vence a los 14 días; anda cuando subís el sitio."
         facts={[
           ["Diseño", design(d)],
           ["Contenido", contenido],
@@ -252,12 +253,14 @@ async function DemoAtril({ a, id, now }: { a: Admin; id: string; now: number }) 
       </NextAction>
     );
   } else if (d.status === "published") {
+    const site = siteState(d, now);
     body = (
       <NextAction
         emphasis="normal"
         title={`La demo de ${name} está publicada`}
-        detail="Lo que sigue es redactar el primer mensaje: el link nuevo se arma al mandarlo."
+        detail={site === "en_la_web" ? "Lo que sigue es redactar el primer mensaje: el link se agrega al mandarlo." : SITE_TEXT[site].detail}
         facts={[
+          ["En la web", SITE_TEXT[site].label],
           ["Vence", d.expires_at ? dayMonth(d.expires_at) : "—"],
           ["Aperturas", d.view_count ? String(d.view_count) : "todavía ninguna"],
         ]}
@@ -306,7 +309,7 @@ async function MessageAtril({ a, id, now, paused }: { a: Admin; id: string; now:
       .is("consumed_at", null)
       .in("status", ["pending", "approved"])
       .order("requested_at", { ascending: false }),
-    a.supabase.from("demos").select("id").eq("lead_id", conv.lead_id).eq("status", "published").limit(1).maybeSingle(),
+    a.supabase.from("demos").select("id,status,public_slug,live_slug,expires_at").eq("lead_id", conv.lead_id).eq("status", "published").limit(1).maybeSingle(),
     a.supabase
       .from("messages")
       .select("created_at,sent_at,conversations!inner(lead_id)")
@@ -325,6 +328,8 @@ async function MessageAtril({ a, id, now, paused }: { a: Admin; id: string; now:
   );
   const what = m.followup_number ? `el seguimiento ${m.followup_number}` : reply ? "la respuesta" : "el primer mensaje";
   const demoId = demo?.id ?? "";
+  const site = demo ? siteState(demo, now) : null;
+  const offline = site && site !== "en_la_web" ? SITE_TEXT[site].detail : null;
 
   let action: React.ReactNode;
   if (m.status === "pending_approval" && approved) {
@@ -333,7 +338,7 @@ async function MessageAtril({ a, id, now, paused }: { a: Admin; id: string; now:
       <NextAction
         emphasis="firma"
         title={`Mandar ${what} a ${name}`}
-        detail="Está firmado. Se marca como enviado y se abre la app con el texto y un link nuevo a la demo."
+        detail="Está firmado. Se marca como enviado y se abre la app con el texto y el link a la demo."
         facts={[
           ["Canal", `${channel} · ${to || "sin contacto"}`],
           ["Tu firma", dl ? dl.text.replace(/^firma vigente/, "Vigente") : "Vencida"],
@@ -350,11 +355,13 @@ async function MessageAtril({ a, id, now, paused }: { a: Admin; id: string; now:
                 </Link>
                 .
               </>
+            ) : offline ? (
+              offline
             ) : (
-              "Si cerrás sin abrir WhatsApp o el mail, el link se pierde y hay que redactar otro mensaje."
+              "Queda como enviado apenas se abre la app. Si al final no lo mandás, marcá que no salió."
             )
           }
-          buttons={[{ op: "send", label: "Mandar", variant: "firma", disabled: paused || !demoId || !to }]}
+          buttons={[{ op: "send", label: "Mandar", variant: "firma", disabled: paused || !demoId || !to || !!offline }]}
           fields={{ id: m.id, demo: demoId }}
         />
       </NextAction>

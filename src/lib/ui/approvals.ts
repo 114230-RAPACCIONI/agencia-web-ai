@@ -3,6 +3,7 @@
  * en la página y "ahora" llega de afuera.
  */
 import { parseDemoContent } from "@/lib/demos/content";
+import { SITE_TEXT, siteState } from "@/lib/demos/site";
 import { deadline, leadMeta, messageWhat, when, type Deadline, type ShopState } from "./today";
 import { convHref } from "./conversations";
 import { demoThumb } from "./thumbs";
@@ -53,6 +54,8 @@ export type ApprovalRow = {
   projectId?: string;
   /** Mandado (se abrió la app) sin confirmar que salió: en Mandar, espera el "¿Salió?". */
   unconfirmed?: boolean;
+  /** En Mandar: por qué el link de la demo todavía no anda. Sin esto se puede mandar. */
+  offline?: string;
   sortAt: number;
 };
 
@@ -156,9 +159,12 @@ export function buildApprovalTabs(input: ApprovalInput, now: number, approvalsFa
       thumb: demoThumb(demo.custom_page, demo.template),
       shop: "publicada" as ShopState,
     };
+    // Sin los datos del sitio no se sabe: el servidor lo vuelve a verificar al mandar.
+    const site = demo.public_slug === undefined ? null : siteState({ status: "published", public_slug: demo.public_slug ?? null, live_slug: demo.live_slug ?? null, expires_at: demo.expires_at ?? null }, now);
     if (approved)
       tabs.mandar.push({
         ...base,
+        ...(site && site !== "en_la_web" && { offline: SITE_TEXT[site].detail }),
         id: m.id,
         what: `${what} · ${approved.decided_at ? `firmado ${when(approved.decided_at, now)}` : "firmado"}`,
         deadline: deadline(approved.expires_at, now, "vigente") ?? { text: "firma vencida", urgent: true },

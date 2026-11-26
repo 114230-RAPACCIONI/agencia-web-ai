@@ -60,7 +60,7 @@ Registrar en `src/components/demo/custom/metas.ts` y en `registry.tsx`. `npm tes
 - que ninguna fuente por defecto sea la principal, que exista la entrada del hero y que cada link y botón tenga hover y foco (`src/lib/demos/page-checks.ts`).
 
 ## Verificar
-- En el panel: asignar la página a la demo, revisar el contenido, pedir y dar la aprobación, publicar y abrir `/d/[token]`.
+- En el panel: asignar la página a la demo, revisar el contenido, pedir y dar la aprobación, publicar, subir el sitio (`npm run demos:subir -- --local` y `npm run demos:ver` en local) y abrir el link.
 - Capturas en 1200 y 390 px de cada sección (agent-browser o Playwright). Sin captura no está terminada.
 - Miniatura para el panel: con `npm run dev`, abrir `/dev/pagina/<clave>` (muestra la página con el contenido de su demo) a 1440 × 900, ocultar el indicador de Next y capturar la primera pantalla. Se guarda como `public/demo-assets/custom/<clave>/thumb.jpg` en 640 × 400, JPEG de menos de 120 KB (`sips -s format jpeg -s formatOptions 68 -z 400 640 captura.png --out thumb.jpg`). Las vidrieras del panel la muestran; `tests/unit/ui-thumbs.test.ts` falla si falta o no tiene esa medida. Va antes de congelar, porque entra en el hash.
 - `npm run lint`, `typecheck`, `test`, `build`.

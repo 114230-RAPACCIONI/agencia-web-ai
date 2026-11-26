@@ -41,7 +41,7 @@ async function run(op: HoyOp, f: FormData): Promise<Omit<NonNullable<HoyState>, 
       if ((await demoStatus(id)) !== "approved")
         return { error: "No se pudo firmar: la firma venció o la demo cambió. Abrí la demo para revisarla." };
       const r = await publishDemo(id);
-      return r?.link ? { link: r.link, done: "Firmada y publicada." } : { error: r?.error ?? "Firmada, pero no se pudo publicar." };
+      return r?.link ? { link: r.link, done: "Firmada y publicada. Falta subirla para que el link ande." } : { error: r?.error ?? "Firmada, pero no se pudo publicar." };
     }
     case "reject_demo":
       await decideApproval(id, false);
@@ -53,7 +53,7 @@ async function run(op: HoyOp, f: FormData): Promise<Omit<NonNullable<HoyState>, 
         : { error: "No se pudo pedir la firma: revisá que tenga página y contenido revisado." };
     case "publish": {
       const r = await publishDemo(id);
-      return r?.link ? { link: r.link, done: "Publicada." } : { error: r?.error ?? "No se pudo publicar." };
+      return r?.link ? { link: r.link, done: "Publicada. Falta subirla para que el link ande." } : { error: r?.error ?? "No se pudo publicar." };
     }
     case "sign_msg":
     case "reject_msg": {

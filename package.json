@@ -13,7 +13,9 @@
     "db:reset": "npx supabase db reset",
     "db:test": "npx supabase test db",
     "db:types": "npx supabase gen types typescript --local > src/types/database.ts",
-    "import:overture": "node --import ./scripts/ts-hooks.mjs scripts/import-overture.mjs"
+    "import:overture": "node --import ./scripts/ts-hooks.mjs scripts/import-overture.mjs",
+    "demos:subir": "node --import ./scripts/ts-hooks.mjs scripts/demos-subir.mjs",
+    "demos:ver": "wrangler pages dev out --cwd sitio-demos --port 8788 --compatibility-date=2026-11-23"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -42,6 +44,7 @@
     "jsdom": "^30.1.3",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "wrangler": "4.168.0"
   }
 }

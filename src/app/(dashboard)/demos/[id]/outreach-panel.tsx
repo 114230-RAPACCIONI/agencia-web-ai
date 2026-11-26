@@ -83,6 +83,7 @@ export function ChannelPanel({
   reply,
   approval,
   paused,
+  offline = null,
   primary,
   actions,
 }: {
@@ -96,6 +97,8 @@ export function ChannelPanel({
   reply?: { body: string; when: string } | null;
   approval: string | null;
   paused: boolean;
+  /** Por qué el link de la demo no anda todavía (sin subir o vencido); null si anda. */
+  offline?: string | null;
   /** Este canal lleva la próxima acción: su botón va destacado. */
   primary: boolean;
   actions: {
@@ -184,13 +187,15 @@ export function ChannelPanel({
               </Link>
               .
             </>
+          ) : offline ? (
+            offline
           ) : (
-            `Está aprobado. Se marca como enviado y se abre ${label === "Email" ? "el mail" : "WhatsApp"} con el texto y un link nuevo a la demo.`
+            `Está aprobado. Se marca como enviado y se abre ${label === "Email" ? "el mail" : "WhatsApp"} con el texto y el link a la demo.`
           )}
         </Aviso>
       </>
     );
-    buttons = btn("send", `Mandar por ${label}`, main(true), paused);
+    buttons = btn("send", `Mandar por ${label}`, main(true), paused || !!offline);
   } else if (s === "pending_approval" && approval === "pending") {
     body = (
       <>

@@ -75,7 +75,7 @@ export function DecisionForm({
         {state?.link && (
           <div className="mt-2 grid gap-1 rounded-control bg-sunk p-3">
             <label htmlFor="hoy-link" className="text-xs text-ink-2">
-              Link público de la demo. Copialo ahora: no se vuelve a mostrar.
+              Link público de la demo. Anda cuando subas el sitio (npm run demos:subir).
             </label>
             <input id="hoy-link" readOnly value={state.link} onFocus={(e) => e.currentTarget.select()} className="field text-sm" />
           </div>

@@ -41,7 +41,7 @@ export function Thread({
                 mine ? "rounded-tr-[3px] border border-line bg-surface" : "tone-resp rounded-tl-[3px] bg-(--tone-bg) text-ink",
               )}
             >
-              {/* Lo enviado guarda la marca del link: cada envío arma un link nuevo que no queda en la base. */}
+              {/* Lo enviado guarda la marca del link: el link de la demo puede cambiar si se genera uno nuevo. */}
               {m.body.split(LINK_MARK).map((part, i) => (
                 <span key={i}>
                   {i > 0 && <span className="rounded-[4px] bg-sunk px-1.5 py-0.5 text-[13px] font-semibold text-toldo">link a la demo</span>}

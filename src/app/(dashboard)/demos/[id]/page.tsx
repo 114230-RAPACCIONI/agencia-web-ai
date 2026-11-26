@@ -17,6 +17,7 @@ import { buildDesignBrief } from "@/lib/demos/brief";
 import { parseDemoContent } from "@/lib/demos/content";
 import { loadRubroNotes } from "@/lib/demos/rubro-notes-file";
 import { pageFitsLead } from "@/lib/demos/signature";
+import { DEPLOY_CMD, SITE_TEXT, demoLink, siteState } from "@/lib/demos/site";
 import { templateById } from "@/lib/demos/templates";
 import { CHANNELS } from "@/lib/outreach/message";
 import { approvalByMessage, channelStates, contentRows, designLabel, hasDesign, lastOutbound, shopState, unanswered, viewsText, viniloText } from "@/lib/ui/demos";
@@ -38,7 +39,7 @@ import {
 import { AssignPage, ContentForm, CopyImport, DesignBrief } from "./content-form";
 import { decideSendApproval, draftMessage, requestSendApproval, saveMessage, sendMessage } from "./outreach-actions";
 import { ChannelPanel } from "./outreach-panel";
-import { LinkPanel, LinkProvider, LinkResult, RevokeForm } from "./publish-panel";
+import { LinkPanel, RevokeForm, SiteLink } from "./publish-panel";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -65,7 +66,7 @@ function Aviso({ children }: { children: React.ReactNode }) {
   return <p className="w-full rounded-control bg-sunk px-3 py-2.5 text-[13px] text-ink-2">{children}</p>;
 }
 
-/** La demo como se ve en /d/[token], escalada al vidrio: 1440 px de ancho en escritorio, el ancho real en celular. */
+/** La demo como se ve en el sitio público, escalada al vidrio: 1440 px de ancho en escritorio, el ancho real en celular. */
 function Preview({
   d,
   name,
@@ -131,7 +132,7 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
   const { data: demo, error } = await supabase
     .from("demos")
     .select(
-      "id,status,template,design_spec,custom_page,content,ai_draft,expires_at,lead_id,view_count,last_viewed_at,leads(id,business_name,category,city,region,address,phone,email,website_url,has_website)",
+      "id,status,template,design_spec,custom_page,content,ai_draft,expires_at,public_slug,live_slug,lead_id,view_count,last_viewed_at,leads(id,business_name,category,city,region,address,phone,email,website_url,has_website)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -157,6 +158,8 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
   const published = demo.status === "published";
   const draft = demo.status === "draft";
   const pendingDesign = draft && !designed;
+  const site = siteState(demo, now);
+  const link = demo.public_slug ? demoLink(demo.public_slug) : null;
 
   const [apRes, settingsRes, convRes, sendApRes, researchRes, usedRes, lessons, rubro] = await Promise.all([
     supabase
@@ -257,7 +260,7 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
       facts = [
         ["Diseño", designFact],
         ["Contenido", contentFact],
-        ["Link", "14 días desde que publicás, se muestra una sola vez"],
+        ["Link", "Fijo, 14 días desde que publicás. Anda cuando lo subís"],
         ["Tu firma", expired ? "Venció: rechazala y pedila de nuevo" : `${dl.text.replace(/^vence/, "Vence")} si no la usás`],
       ];
       next = (
@@ -302,6 +305,7 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
       const dl = deadline(demo.expires_at, now);
       facts = [
         ["Link", demo.expires_at ? `Vence el ${dayMonth(demo.expires_at)}${dl && dl.text !== "venció" ? ` (${dl.text.replace(/^vence /, "")})` : ""}` : "Sin vencimiento"],
+        ["En la web", SITE_TEXT[site].label],
         ["Aperturas", viewsText(demo.view_count, demo.last_viewed_at, now)],
       ];
       if (paused) facts.push(["Envíos", "Pausados en Ajustes"]);
@@ -322,6 +326,7 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
               reply={reply ? { body: reply.body, when: when(reply.created_at, now) } : null}
               approval={m ? (approvals.get(m.id) ?? null) : null}
               paused={paused}
+              offline={site === "en_la_web" ? null : SITE_TEXT[site].detail}
               primary={ch === primaryChannel}
               actions={{
                 draft: draftMessage.bind(null, demo.id, ch),
@@ -341,7 +346,7 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
   }
 
   return (
-    <LinkProvider>
+    <>
       <PageHeader
         nameTitle
         back={{ href: "/demos", label: "Demos" }}
@@ -384,14 +389,28 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
         </aside>
 
         <div className="grid min-w-0 grid-cols-1 gap-4 self-start lg:col-start-1 lg:row-start-2">
-          <LinkResult />
-
           {published && (
             <Block id="link-h" title="Link público" aside={demo.expires_at ? `Vence el ${dayMonth(demo.expires_at)}` : undefined}>
-              <p className="mb-3 text-sm text-ink-2">
-                No se puede volver a ver. Si lo perdiste, generá uno nuevo: el anterior deja de andar. Mandar un mensaje también arma uno nuevo.
+              <p className={cn("mb-3 text-sm", site === "en_la_web" ? "text-ink-2" : "font-semibold text-urgent")}>
+                <b className="font-bold">{SITE_TEXT[site].label}.</b> {SITE_TEXT[site].detail}
+              </p>
+              {link ? (
+                <SiteLink link={link} />
+              ) : (
+                <Aviso>Falta configurar DEMOS_SITE_URL: sin eso no se puede armar el link.</Aviso>
+              )}
+              <p className="mt-3 mb-3 text-[13px] text-ink-2">
+                Es el mismo en cada mensaje. Si generás uno nuevo, el anterior sale de la web en la próxima subida.
               </p>
               <LinkPanel action={regenerateLink.bind(null, demo.id)} label="Generar link nuevo" pendingText="Generando…" variant="outline" />
+            </Block>
+          )}
+
+          {!published && site === "falta_bajar" && (
+            <Block id="web-h" title="En la web">
+              <Aviso>
+                Esta demo ya no se ofrece, pero su link sigue online hasta que corras <code className="font-mono">{DEPLOY_CMD}</code>.
+              </Aviso>
             </Block>
           )}
 
@@ -457,11 +476,13 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
             <h2 id="revocar-h" className="text-[15px] font-bold">
               Revocar la demo
             </h2>
-            <p className="mt-0.5 max-w-[70ch] text-[13px] text-ink-2">El link deja de andar enseguida, también el de los mensajes ya mandados.</p>
+            <p className="mt-0.5 max-w-[70ch] text-[13px] text-ink-2">
+              Sale de la web en la próxima subida ({DEPLOY_CMD}), también el link de los mensajes ya mandados.
+            </p>
           </div>
           <RevokeForm action={revokeDemo.bind(null, demo.id)} />
         </section>
       )}
-    </LinkProvider>
+    </>
   );
 }

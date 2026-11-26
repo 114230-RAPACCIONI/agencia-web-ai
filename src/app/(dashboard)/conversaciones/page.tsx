@@ -277,7 +277,7 @@ export default async function ConversacionesPage({ searchParams }: { searchParam
                       headingLevel={3}
                       emphasis="normal"
                       title="Tu respuesta está firmada: falta que salga"
-                      detail="Mandala desde Aprobaciones: se abre la app con el texto y un link nuevo a la demo."
+                      detail="Mandala desde Aprobaciones: se abre la app con el texto y el link a la demo."
                     >
                       <Link href="/aprobaciones?tab=mandar" className={buttonVariants({ variant: "default" })}>
                         Mandarla desde Aprobaciones

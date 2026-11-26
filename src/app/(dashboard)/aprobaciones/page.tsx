@@ -23,7 +23,7 @@ const HINT: Record<ApprovalTab, string> = {
   demos: "Abrí cada demo antes de firmarla. Firmada queda lista para publicar; rechazada vuelve a borrador.",
   publicar: "Publicar activa la demo. El link para el negocio se arma recién al mandar el mensaje.",
   mensajes: "Leé el texto entero antes de firmar. Si después se edita, la firma deja de valer.",
-  mandar: "Se mandan de a uno: queda como enviado y se abre WhatsApp o el mail con el texto y un link nuevo. Después confirmá si salió.",
+  mandar: "Se mandan de a uno: queda como enviado y se abre WhatsApp o el mail con el texto y el link a la demo. Después confirmá si salió.",
   condiciones: "Sin las condiciones firmadas, la propuesta no puede pasar a En curso.",
   revisar: "Las preparó el piloto automático. Hay que leer y corregir el texto de cada una y marcarlo como revisado.",
 };
@@ -83,7 +83,7 @@ export default async function AprobacionesPage({ searchParams }: { searchParams:
 
   const msgLeads = [...new Set(sentMsgs.map((m) => m.conversations?.lead_id))].filter((v): v is string => !!v);
   const [published, projects, inbound] = await Promise.all([
-    leadIds.length ? supabase.from("demos").select("id,lead_id,custom_page,template").eq("status", "published").in("lead_id", leadIds) : null,
+    leadIds.length ? supabase.from("demos").select("id,lead_id,custom_page,template,public_slug,live_slug,expires_at").eq("status", "published").in("lead_id", leadIds) : null,
     termsIds.length ? supabase.from("projects").select(`id,name,price_amount,currency,lead_id,leads(${LEAD_REF})`).in("id", termsIds) : null,
     // Solo para nombrar "Respuesta" al mensaje que contesta: si falla, el mensaje se nombra como primero.
     msgLeads.length

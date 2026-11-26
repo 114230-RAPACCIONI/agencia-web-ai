@@ -4,6 +4,7 @@
  */
 import { parseDemoContent } from "@/lib/demos/content";
 import { deadline, leadMeta, messageWhat, when, type Deadline, type ShopState } from "./today";
+import { convHref } from "./conversations";
 import { demoThumb } from "./thumbs";
 import { answersReply, demoKind, money, type PublishedDemo, type QueueApproval, type QueueDemo, type QueueMessage, type QueueProject } from "./today-queue";
 
@@ -50,6 +51,8 @@ export type ApprovalRow = {
   demoId?: string;
   messageId?: string;
   projectId?: string;
+  /** Mandado (se abrió la app) sin confirmar que salió: en Mandar, espera el "¿Salió?". */
+  unconfirmed?: boolean;
   sortAt: number;
 };
 
@@ -61,6 +64,8 @@ export type ApprovalInput = {
   projects: readonly QueueProject[];
   /** Lo que escribió cada prospecto, para nombrar como "Respuesta" el mensaje que le contesta. */
   inbound?: readonly { leadId: string; at: string }[];
+  /** Mandados sin confirmar que salieron. */
+  unconfirmed?: readonly (QueueMessage & { sent_at: string | null })[];
 };
 
 const t = (iso: string | null | undefined) => {
@@ -97,7 +102,7 @@ export function buildApprovalTabs(input: ApprovalInput, now: number, approvalsFa
       detail: content.tagline || undefined,
       href: `/demos/${d.id}`,
       hrefLabel: "Ver la demo",
-      thumb: demoThumb(d.custom_page),
+      thumb: demoThumb(d.custom_page, d.template),
       shop: (hasDesign ? "borrador" : "vacia") as ShopState,
     };
     if (d.status === "pending_approval") {
@@ -148,7 +153,7 @@ export function buildApprovalTabs(input: ApprovalInput, now: number, approvalsFa
       channel: conv.channel,
       href: `/demos/${demo.id}`,
       hrefLabel: "Ver la demo",
-      thumb: demoThumb(demo.custom_page),
+      thumb: demoThumb(demo.custom_page, demo.template),
       shop: "publicada" as ShopState,
     };
     if (approved)
@@ -169,6 +174,32 @@ export function buildApprovalTabs(input: ApprovalInput, now: number, approvalsFa
       });
   }
 
+  // Van primero en Mandar: lo más viejo sin confirmar es lo que más se puede haber olvidado.
+  for (const m of input.unconfirmed ?? []) {
+    const conv = m.conversations;
+    if (!conv) continue;
+    const demo = pubByLead.get(conv.lead_id);
+    const what = messageWhat(conv.channel, m.followup_number, answersReply(input.inbound ?? [], { ...m, lead_id: conv.lead_id }));
+    tabs.mandar.push({
+      id: m.id,
+      leadId: conv.lead_id,
+      demoId: demo?.id,
+      messageId: m.id,
+      name: conv.leads?.business_name ?? "—",
+      meta: leadMeta(conv.leads?.category, conv.leads?.city),
+      what: `${what} · marcado como enviado ${when(m.sent_at ?? m.created_at, now)}`,
+      body: m.body,
+      channel: conv.channel,
+      deadline: null,
+      href: demo ? `/demos/${demo.id}` : convHref("todas", conv.lead_id),
+      hrefLabel: demo ? "Ver la demo" : "Ver la conversación",
+      thumb: demo ? demoThumb(demo.custom_page, demo.template) : null,
+      shop: demo ? "publicada" : null,
+      unconfirmed: true,
+      sortAt: Number.MIN_SAFE_INTEGER + t(m.sent_at ?? m.created_at),
+    });
+  }
+
   for (const p of input.projects) {
     const ap = latest(input.approvals, (a) => a.kind === "accept_terms" && a.project_id === p.id && a.status === "pending");
     if (!ap) continue;
@@ -184,7 +215,7 @@ export function buildApprovalTabs(input: ApprovalInput, now: number, approvalsFa
       deadline: deadline(ap.expires_at, now) ?? { text: "venció", urgent: true },
       href: `/leads/${p.lead_id}?tab=propuesta`,
       hrefLabel: "Ver la propuesta",
-      thumb: pub ? demoThumb(pub.custom_page) : null,
+      thumb: pub ? demoThumb(pub.custom_page, pub.template) : null,
       shop: pub ? "publicada" : null,
       sortAt: t(ap.expires_at),
     });

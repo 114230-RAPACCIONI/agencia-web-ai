@@ -141,3 +141,34 @@ export function SuppressForm({ action }: { action: () => Promise<LeadActionState
     </form>
   );
 }
+
+/** Un botón que corre una acción del prospecto. La acción refresca la pantalla; acá solo queda el error, si lo hay. */
+export function LeadActionButton({
+  action,
+  label,
+  pendingLabel = "Un momento…",
+  variant = "outline",
+  srLabel,
+}: {
+  action: () => Promise<LeadActionState>;
+  label: string;
+  pendingLabel?: string;
+  variant?: "default" | "outline" | "ghost";
+  /** Lo que se agrega para lectores de pantalla, ej. " a Cabañas del Bosque". */
+  srLabel?: string;
+}) {
+  const [state, formAction, pending] = useActionState(async () => action(), null);
+  return (
+    <form action={formAction} className="contents">
+      <Button type="submit" variant={variant} disabled={pending} className="max-md:flex-1">
+        {pending ? pendingLabel : label}
+        {srLabel && <span className="sr-only">{srLabel}</span>}
+      </Button>
+      {state?.error && (
+        <p role="alert" className="basis-full text-sm font-semibold text-danger">
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}

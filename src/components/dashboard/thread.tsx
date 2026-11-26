@@ -9,6 +9,8 @@ export type ThreadMessage = {
   when: string;
   /** "WhatsApp", "Email"… */
   channel?: string;
+  /** Nuestro, sin confirmar que salió. */
+  unconfirmed?: boolean;
 };
 
 /** Hilo de una conversación: lo que mandamos a la derecha y lo que contestó, a la izquierda. */
@@ -31,6 +33,7 @@ export function Thread({
             <p className={cn("text-xs text-ink-2", mine && "text-right")}>
               <span className="font-semibold text-ink">{mine ? "Nosotros" : them}</span>
               {m.channel && ` · ${m.channel}`} · {m.when}
+              {m.unconfirmed && " · sin confirmar que salió"}
             </p>
             <p
               className={cn(

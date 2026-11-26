@@ -89,7 +89,7 @@ export function viniloText(d: DesignRef & { status: string }, expiresDay: string
   return VINILO[d.status] ?? d.status;
 }
 
-type Outbound = { id: string; status: string; direction: string; created_at: string };
+type Outbound = { id: string; status: string; direction: string; created_at: string; handled_at?: string | null };
 
 /** El último mensaje saliente de un canal. */
 export function lastOutbound<M extends Outbound>(messages: readonly M[]): M | undefined {
@@ -98,11 +98,11 @@ export function lastOutbound<M extends Outbound>(messages: readonly M[]): M | un
     .reduce<M | undefined>((last, m) => (!last || m.created_at > last.created_at ? m : last), undefined);
 }
 
-/** La última respuesta del canal si llegó después del último saliente: la que falta contestar. */
+/** La última respuesta del canal si llegó después del último saliente: la que falta contestar. Lo contestado por fuera no cuenta. */
 export function unanswered<M extends Outbound>(messages: readonly M[]): M | undefined {
   const out = lastOutbound(messages);
   return messages
-    .filter((m) => m.direction === "inbound" && (!out || m.created_at > out.created_at))
+    .filter((m) => m.direction === "inbound" && !m.handled_at && (!out || m.created_at > out.created_at))
     .reduce<M | undefined>((last, m) => (!last || m.created_at > last.created_at ? m : last), undefined);
 }
 

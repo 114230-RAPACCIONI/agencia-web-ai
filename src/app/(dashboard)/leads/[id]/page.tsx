@@ -126,7 +126,7 @@ export default async function LeadPage({
       .select("id,status,created_at,custom_page,template,design_spec,content,expires_at")
       .eq("lead_id", id)
       .order("created_at", { ascending: false }),
-    supabase.from("conversations").select("channel,messages(id,direction,status,body,sent_at,created_at)").eq("lead_id", id),
+    supabase.from("conversations").select("channel,messages(id,direction,status,body,sent_at,created_at,confirmed_at)").eq("lead_id", id),
     supabase.from("projects").select("id,name,status,price_amount,currency,notes,created_at").eq("lead_id", id).order("created_at", { ascending: false }),
     supabase
       .from("approvals")
@@ -195,7 +195,7 @@ export default async function LeadPage({
 
   const focusDemo = (action.demoIndex != null ? demos[action.demoIndex] : undefined) ?? demos.find((d) => !CLOSED_DEMO.has(d.status)) ?? demos[0];
   const shop = shopOf(focusDemo);
-  const thumb = demoThumb(focusDemo?.custom_page);
+  const thumb = demoThumb(focusDemo?.custom_page, focusDemo?.template);
 
   const research = researchRes.data;
   const profile = research?.data as WebProfile | undefined;
@@ -507,6 +507,7 @@ export default async function LeadPage({
                       body: m.body,
                       when: when(m.sent_at ?? m.created_at, now),
                       channel: channelLabel(m.channel),
+                      unconfirmed: m.direction === "outbound" && !m.confirmed_at,
                     }))}
                   />
                 </section>
@@ -672,7 +673,7 @@ export default async function LeadPage({
                   <li key={d.id} className="border-line not-first:border-t">
                     <Link href={`/demos/${d.id}`} className="-mx-2 flex min-h-14 items-center gap-3 rounded-control px-2 py-1.5 hover:bg-sunk">
                       <span aria-hidden className="contents">
-                        <Vidriera state={shopOf(d)} src={demoThumb(d.custom_page)} className="w-[72px]" />
+                        <Vidriera state={shopOf(d)} src={demoThumb(d.custom_page, d.template)} className="w-[72px]" />
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold">{demoLabel(d)}</span>

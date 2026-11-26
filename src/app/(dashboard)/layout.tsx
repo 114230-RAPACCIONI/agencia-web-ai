@@ -32,7 +32,7 @@ type Supabase = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
 
 /** Contadores del toldo. Si una consulta falla, ese contador no se muestra. */
 async function navCounts(supabase: Supabase) {
-  const [demos, messages, terms, thread, unsent, sendAps] = await Promise.all([
+  const [demos, messages, terms, thread, unsent, sendAps, unconfirmed] = await Promise.all([
     supabase.from("demos").select("id", { count: "exact", head: true }).in("status", ["pending_approval", "approved"]),
     supabase
       .from("messages")
@@ -47,7 +47,7 @@ async function navCounts(supabase: Supabase) {
       .is("consumed_at", null),
     supabase
       .from("messages")
-      .select("direction,status,created_at,sent_at,conversations(lead_id)")
+      .select("direction,status,created_at,sent_at,handled_at,conversations(lead_id)")
       .in("status", ["sent", "received"])
       .order("created_at", { ascending: false })
       .limit(1000),
@@ -58,9 +58,14 @@ async function navCounts(supabase: Supabase) {
       .eq("status", "pending_approval")
       .limit(1000),
     supabase.from("approvals").select("message_id,status").eq("kind", "send_message").is("consumed_at", null).in("status", ["pending", "approved"]),
+    // Mandados sin confirmar que salieron: esperan el "¿Salió?" en Aprobaciones.
+    supabase.from("messages").select("id", { count: "exact", head: true }).eq("direction", "outbound").eq("status", "sent").is("confirmed_at", null),
   ]);
   return {
-    approvals: demos.error || messages.error || terms.error ? undefined : (demos.count ?? 0) + (messages.count ?? 0) + (terms.count ?? 0),
+    approvals:
+      demos.error || messages.error || terms.error || unconfirmed.error
+        ? undefined
+        : (demos.count ?? 0) + (messages.count ?? 0) + (terms.count ?? 0) + (unconfirmed.count ?? 0),
     conversations:
       thread.error || unsent.error || sendAps.error
         ? undefined

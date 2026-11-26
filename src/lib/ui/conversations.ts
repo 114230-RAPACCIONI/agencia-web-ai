@@ -14,6 +14,7 @@ export type ConvMessageRow = {
   body: string;
   created_at: string;
   sent_at: string | null;
+  handled_at?: string | null;
   conversations: { channel: string; lead_id: string; leads: ConvLead } | null;
 };
 
@@ -72,7 +73,7 @@ export function buildThreads(rows: readonly ConvMessageRow[], unsent: readonly U
 
 /** Cómo se contesta una respuesta, dicho igual en Hoy y en Conversaciones. */
 export const REPLY_HOW =
-  "Se contesta desde su demo: redactás el mensaje, lo firmás y lo mandás, y queda en la conversación. Lo que le contestes por fuera del panel no se registra.";
+  "Se contesta desde su demo: redactás el mensaje, lo firmás y lo mandás, y queda en la conversación. Si ya le contestaste por fuera del panel, marcalo así.";
 
 export type ConvFilter = "pendientes" | "todas";
 
@@ -86,12 +87,32 @@ export function convHref(f: ConvFilter, lead?: string | null): string {
   return `/conversaciones?${p}`;
 }
 
-export type ThreadEntry = { id: string; direction: "inbound" | "outbound"; body: string; at: string; channel: string };
+export type ThreadEntry = {
+  id: string;
+  direction: "inbound" | "outbound";
+  body: string;
+  at: string;
+  channel: string;
+  /** Nuestro, marcado como enviado al abrir la app, sin confirmar que salió. */
+  unconfirmed?: boolean;
+};
+
+type ThreadConv = {
+  channel: string;
+  messages: readonly {
+    id: string;
+    direction: string;
+    status: string;
+    body: string;
+    created_at: string;
+    sent_at: string | null;
+    handled_at?: string | null;
+    confirmed_at?: string | null;
+  }[];
+};
 
 /** El hilo entero de un prospecto, de lo más viejo a lo más nuevo, con todos sus canales juntos. */
-export function threadEntries(
-  convs: readonly { channel: string; messages: readonly { id: string; direction: string; status: string; body: string; created_at: string; sent_at: string | null }[] }[],
-): ThreadEntry[] {
+export function threadEntries(convs: readonly ThreadConv[]): ThreadEntry[] {
   return convs
     .flatMap((c) =>
       c.messages.filter(real).map((m) => ({
@@ -100,7 +121,21 @@ export function threadEntries(
         body: m.body,
         at: at(m),
         channel: CHANNEL_LABEL[c.channel] ?? (c.channel === "other" ? "Otro" : c.channel),
+        ...(m.direction === "outbound" && m.confirmed_at === null ? { unconfirmed: true } : {}),
       })),
     )
     .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.direction === "inbound" ? -1 : 1));
+}
+
+/**
+ * Cuándo se marcó como contestado por fuera, si eso es lo último del hilo: después no escribió nadie.
+ * Si escribió de nuevo o le mandamos algo, ya no hay nada que mostrar ni deshacer.
+ */
+export function handledAt(convs: readonly ThreadConv[]): string | null {
+  let last: { at: string; handled: boolean } | null = null;
+  for (const m of convs.flatMap((c) => c.messages).filter(real)) {
+    const ev = m.direction === "inbound" && m.handled_at ? { at: m.handled_at, handled: true } : { at: at(m), handled: false };
+    if (!last || ev.at > last.at || (ev.at === last.at && !ev.handled)) last = ev;
+  }
+  return last?.handled ? last.at : null;
 }

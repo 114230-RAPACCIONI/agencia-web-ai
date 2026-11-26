@@ -21,7 +21,7 @@ vi.mock("@/components/demo/custom/metas", () => {
   return { CUSTOM_PAGE_METAS: [page], customPageMeta: (k: string | null | undefined) => (k === page.key ? page : null) };
 });
 import { buildQueue, decisionCount, firstDeadlineLine, type QueueApproval, type QueueDemo, type QueueInput } from "@/lib/ui/today-queue";
-import { groupQueue } from "@/lib/ui/today";
+import { groupQueue, when } from "@/lib/ui/today";
 
 const NOW = Date.parse("2026-11-25T15:00:00Z");
 const D = 86_400_000;
@@ -175,6 +175,27 @@ describe("buildQueue", () => {
     // Un seguimiento programado sigue siendo seguimiento.
     const [f] = buildQueue({ ...empty, replies: [reply], messages: [msg("m1", NOW - 3_600_000, 2)], approvals: [ap], published: pub }, NOW);
     expect(f.what).toBe("Seguimiento 2 · WhatsApp");
+  });
+
+  it("lo mandado sin confirmar pide confirmar, en el grupo de mandar", () => {
+    const sent = {
+      id: "m7",
+      body: "Hola",
+      followup_number: null,
+      created_at: iso(NOW - 2 * D),
+      sent_at: iso(NOW - 3 * 3_600_000),
+      conversations: { channel: "whatsapp", lead_id: "l1", leads: lead },
+    };
+    const pub = [{ id: "d9", lead_id: "l1", custom_page: "cafe-prueba-v1" }];
+    const [i] = buildQueue({ ...empty, unconfirmed: [sent], published: pub }, NOW);
+    expect(i).toMatchObject({ key: "msg:m7", kind: "msg_confirmar", verb: "Confirmar", what: "Primer mensaje · WhatsApp", href: "/demos/d9", shop: "publicada" });
+    expect(i.when.text).toBe(when(sent.sent_at, NOW));
+    expect(decisionCount([i])).toBe(1);
+    expect(groupQueue([i], 5).map((g) => g.id)).toEqual(["mandar"]);
+
+    // Sin demo publicada se confirma desde el hilo.
+    const [sinDemo] = buildQueue({ ...empty, unconfirmed: [sent] }, NOW);
+    expect(sinDemo.href).toBe("/conversaciones?f=todas&lead=l1");
   });
 });
 

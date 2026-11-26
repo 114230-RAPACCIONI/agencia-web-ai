@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { ExternalLink, TriangleAlert } from "lucide-react";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { Button } from "@/components/ui/button";
 import { LINK_MARK } from "@/lib/outreach/message";
-import type { OutreachState } from "./outreach-actions";
+import { confirmSent, markNotSent, type OutreachState } from "./outreach-actions";
 
 type Op = "draft" | "request" | "save" | "approve" | "reject" | "send";
 type Run = () => Promise<OutreachState>;
@@ -60,7 +60,14 @@ function Theirs({ reply }: { reply: { body: string; when: string } }) {
   );
 }
 
-export type ChannelMessage = { id: string; status: string; body: string; sentText: string };
+export type ChannelMessage = {
+  id: string;
+  status: string;
+  body: string;
+  sentText: string;
+  /** Marcado como enviado al abrir la app, sin confirmar que salió. */
+  unconfirmed?: boolean;
+};
 
 /**
  * Un canal de envío (WhatsApp o email) con su último mensaje. Todas las acciones pasan por un solo
@@ -223,6 +230,9 @@ export function ChannelPanel({
       {body}
     </>
   );
+  // Sin confirmar, lo único que queda es abrir el link (si se acaba de mandar) y decir si salió.
+  const check = s === "sent" && message?.unconfirmed ? message.id : null;
+  if (check) buttons = null;
 
   return (
     <form action={run} className="grid gap-2.5 py-3.5 first:pt-0 last:pb-0">
@@ -249,6 +259,7 @@ export function ChannelPanel({
         {state?.saved && !pending && <p className="text-sm font-semibold text-toldo">Guardado</p>}
         {state?.href && <SentLink href={state.href} />}
       </div>
+      {check && <SentCheck messageId={check} />}
     </form>
   );
 }
@@ -276,5 +287,54 @@ export function SendButton({
       )}
       {state?.href && <SentLink href={state.href} />}
     </form>
+  );
+}
+
+/**
+ * Al mandar, el mensaje queda como enviado apenas se abre la app. Acá se confirma si de verdad salió;
+ * si no, queda un borrador con el mismo texto para firmar de nuevo. Las acciones refrescan la pantalla.
+ */
+export function SentCheck({ messageId, name, onDone }: { messageId: string; name?: string; onDone?: () => void }) {
+  const [busy, setBusy] = useState<"yes" | "no" | null>(null);
+  const [res, setRes] = useState<OutreachState>(null);
+  const [, start] = useTransition();
+  const run = (op: "yes" | "no") => {
+    setBusy(op);
+    start(async () => {
+      const r = await (op === "yes" ? confirmSent : markNotSent)(messageId);
+      setRes(r);
+      setBusy(null);
+      if (r?.done) onDone?.();
+    });
+  };
+  const to = name ? ` el mensaje a ${name}` : "";
+  return (
+    <div className="grid gap-2 rounded-control border border-line bg-surface px-3 py-2.5">
+      {res?.done ? (
+        <p role="status" className="text-sm font-semibold">
+          {res.done}
+        </p>
+      ) : (
+        <>
+          <p className="text-sm">
+            <span className="font-semibold">¿Salió?</span>{" "}
+            <span className="text-ink-2">Confirmalo cuando lo mandes. Si no salió, queda un borrador con el mismo texto para firmar de nuevo.</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="default" disabled={busy !== null} onClick={() => run("yes")} aria-label={to ? `Sí, salió:${to}` : undefined}>
+              {busy === "yes" ? "Un momento…" : "Sí, salió"}
+            </Button>
+            <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => run("no")} aria-label={to ? `No salió:${to}` : undefined}>
+              {busy === "no" ? "Un momento…" : "No salió"}
+            </Button>
+          </div>
+        </>
+      )}
+      {res?.error && (
+        <p role="alert" className="text-sm font-semibold text-danger">
+          {res.error}
+        </p>
+      )}
+    </div>
   );
 }

@@ -122,7 +122,7 @@ export default async function DemosPage({ searchParams }: { searchParams: Promis
       cell: (d) => (
         <span className="flex items-center gap-3">
           <span aria-hidden className="contents">
-            <Vidriera state={shopState(d)} src={demoThumb(d.custom_page)} className="w-[64px]" />
+            <Vidriera state={shopState(d)} src={demoThumb(d.custom_page, d.template)} className="w-[64px]" />
           </span>
           <span className="grid min-w-0">
             <span className="name-display truncate text-[17px] leading-tight">{d.leads?.business_name ?? "—"}</span>
@@ -250,7 +250,7 @@ export default async function DemosPage({ searchParams }: { searchParams: Promis
             mobile={(d) => (
               <span className="grid grid-cols-[64px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
                 <span aria-hidden className="row-span-2">
-                  <Vidriera state={shopState(d)} src={demoThumb(d.custom_page)} className="w-[64px]" />
+                  <Vidriera state={shopState(d)} src={demoThumb(d.custom_page, d.template)} className="w-[64px]" />
                 </span>
                 <span className="name-display truncate text-[17px] leading-tight">{d.leads?.business_name ?? "—"}</span>
                 <StatusBadge kind="demo" status={d.status} className="justify-self-end" />

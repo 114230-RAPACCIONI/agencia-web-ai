@@ -124,6 +124,7 @@ export type QueueKind =
   | "respuesta"
   | "demo_publicar"
   | "msg_mandar"
+  | "msg_confirmar"
   | "demo_pedir"
   | "demo_revisar"
   | "demo_diseno";
@@ -135,7 +136,7 @@ export type QueueGroupId = "firma" | "contestar" | "mandar" | "preparar";
 export const QUEUE_GROUPS: readonly { id: QueueGroupId; title: string; hint: string; kinds: readonly QueueKind[]; byKind?: boolean }[] = [
   { id: "contestar", title: "Para contestar", hint: "Respondieron y todavía no les contestaste", kinds: ["respuesta"] },
   { id: "firma", title: "Esperando tu firma", hint: "Nada sale sin tu firma", kinds: ["demo_firma", "msg_firma", "terms_firma"] },
-  { id: "mandar", title: "Firmado, falta que salga", hint: "Publicar arma el link; mandar abre WhatsApp o el mail", kinds: ["demo_publicar", "msg_mandar"] },
+  { id: "mandar", title: "Firmado, falta que salga", hint: "Publicar arma el link; mandar abre WhatsApp o el mail", kinds: ["demo_publicar", "msg_mandar", "msg_confirmar"] },
   {
     id: "preparar",
     title: "Para preparar",

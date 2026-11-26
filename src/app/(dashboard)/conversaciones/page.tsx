@@ -8,12 +8,12 @@ import { StatusBadge, ToneTag } from "@/components/dashboard/status-badge";
 import { Thread } from "@/components/dashboard/thread";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth";
-import { buildThreads, convHref, parseConvFilter, REPLY_HOW, threadEntries, type ConvFilter } from "@/lib/ui/conversations";
+import { buildThreads, convHref, handledAt, parseConvFilter, REPLY_HOW, threadEntries, type ConvFilter } from "@/lib/ui/conversations";
 import { unsentRows } from "@/lib/ui/nav";
 import { CHANNEL_LABEL, excerpt, leadMeta, when } from "@/lib/ui/today";
 import { cn } from "@/lib/utils";
-import { registerReply } from "../leads/[id]/actions";
-import { ReplyForm } from "../leads/[id]/reply-forms";
+import { markReplyHandled, registerReply, undoReplyHandled } from "../leads/[id]/actions";
+import { LeadActionButton, ReplyForm } from "../leads/[id]/reply-forms";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LEAD_REF = "business_name,category,city,status";
@@ -32,7 +32,7 @@ export default async function ConversacionesPage({ searchParams }: { searchParam
   const [list, unsentQ, sendAps] = await Promise.all([
     supabase
       .from("messages")
-      .select(`id,direction,status,body,created_at,sent_at,conversations(channel,lead_id,leads(${LEAD_REF}))`)
+      .select(`id,direction,status,body,created_at,sent_at,handled_at,conversations(channel,lead_id,leads(${LEAD_REF}))`)
       .in("status", ["sent", "received"])
       .order("created_at", { ascending: false })
       .limit(1000),
@@ -55,13 +55,14 @@ export default async function ConversacionesPage({ searchParams }: { searchParam
 
   const [convs, lead, demo] = selId
     ? await Promise.all([
-        supabase.from("conversations").select("channel,messages(id,direction,status,body,created_at,sent_at)").eq("lead_id", selId),
+        supabase.from("conversations").select("channel,messages(id,direction,status,body,created_at,sent_at,handled_at,confirmed_at)").eq("lead_id", selId),
         supabase.from("leads").select("id,business_name,category,city,status").eq("id", selId).maybeSingle(),
         supabase.from("demos").select("id").eq("lead_id", selId).eq("status", "published").order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ])
     : [null, null, null];
 
   const entries = threadEntries(convs?.data ?? []);
+  const handled = handledAt(convs?.data ?? []);
   const sel = selId ? threads.find((t) => t.leadId === selId) : undefined;
   const own = sel?.ownReply ?? null;
   const selUnsent = !!selId && unsent.some((u) => u.lead_id === selId);
@@ -226,11 +227,18 @@ export default async function ConversacionesPage({ searchParams }: { searchParam
                     >
                       <Thread
                         them={lead.data.business_name}
-                        messages={entries.map((m) => ({ id: m.id, direction: m.direction, body: m.body, when: when(m.at, now), channel: m.channel }))}
+                        messages={entries.map((m) => ({ id: m.id, direction: m.direction, body: m.body, when: when(m.at, now), channel: m.channel, unconfirmed: m.unconfirmed }))}
                       />
                     </div>
                   ) : (
                     <p className="text-sm text-ink-2">Todavía no hay mensajes enviados ni recibidos con este prospecto.</p>
+                  )}
+
+                  {handled && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2">
+                      <p>Le contestaste por fuera del panel {when(handled, now)}.</p>
+                      <LeadActionButton action={undoReplyHandled.bind(null, lead.data.id)} label="Deshacer" variant="ghost" srLabel=" «contestada por fuera»" />
+                    </div>
                   )}
 
                   {sel?.unanswered && own === "borrador" ? (
@@ -245,6 +253,7 @@ export default async function ConversacionesPage({ searchParams }: { searchParam
                           Seguir la respuesta en la demo
                         </Link>
                       )}
+                      <LeadActionButton action={markReplyHandled.bind(null, lead.data.id)} label="Ya le contesté por fuera" />
                     </NextAction>
                   ) : sel?.unanswered ? (
                     <NextAction headingLevel={3} emphasis="normal" title={`Contestarle a ${lead.data.business_name}`} detail={REPLY_HOW}>
@@ -253,8 +262,9 @@ export default async function ConversacionesPage({ searchParams }: { searchParam
                           Redactar la respuesta
                         </Link>
                       ) : (
-                        <p className="text-sm text-ink-2">No tiene una demo publicada: sin ella no se puede mandar un mensaje desde el panel.</p>
+                        <p className="basis-full text-sm text-ink-2">No tiene una demo publicada: sin ella no se puede mandar un mensaje desde el panel.</p>
                       )}
+                      <LeadActionButton action={markReplyHandled.bind(null, lead.data.id)} label="Ya le contesté por fuera" />
                     </NextAction>
                   ) : own === "firma" ? (
                     <NextAction headingLevel={3} emphasis="normal" title="Tu respuesta espera tu firma" detail="Ya está redactada. Cuando la firmes, queda lista para mandar.">
@@ -292,7 +302,8 @@ export default async function ConversacionesPage({ searchParams }: { searchParam
                       <p className="text-[13px] text-ink-2">
                         Lo que te contestan por WhatsApp, mail o teléfono no llega solo: pegalo acá para que quede en la conversación.
                       </p>
-                    </div>                    <ReplyForm key={lead.data.id} action={registerReply.bind(null, lead.data.id)} defaultChannel={lastChannel} />
+                    </div>
+                    <ReplyForm key={lead.data.id} action={registerReply.bind(null, lead.data.id)} defaultChannel={lastChannel} />
                   </div>
                 </>
               )}

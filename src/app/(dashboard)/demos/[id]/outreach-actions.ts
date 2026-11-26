@@ -1,7 +1,7 @@
 "use server";
 
 import { createHash, randomBytes } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { angleFor } from "@/lib/outreach/angle";
 import {
@@ -17,7 +17,7 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LINK_DAYS = 14;
 
-export type OutreachState = { error?: string; href?: string } | null;
+export type OutreachState = { error?: string; href?: string; done?: string } | null;
 type Admin = Awaited<ReturnType<typeof requireAdmin>>;
 
 async function audit(a: Admin, action: string, messageId: string, demoId: string, metadata: Record<string, string> = {}) {
@@ -219,4 +219,85 @@ export async function sendMessage(demoId: string, messageId: string): Promise<Ou
   await a.supabase.from("leads").update({ status: "contacted" }).eq("id", conv.lead_id).in("status", ["new", "validated", "demo_ready"]);
   await audit(a, "message.sent_manual", m.id, demoId, { channel: conv.channel });
   return { href };
+}
+
+/** Por qué no se puede confirmar ni deshacer: ya se confirmó, ya se marcó que no salió o nunca se mandó. */
+const NOT_PENDING = "Ese mensaje ya no espera confirmación. Recargá la página.";
+
+async function auditMessage(a: Admin, action: string, messageId: string, metadata: Record<string, string> = {}) {
+  await a.supabase.from("audit_events").insert({ actor_id: a.user.id, action, entity_type: "message", entity_id: messageId, metadata });
+}
+
+/** Al mandar, el mensaje queda como enviado apenas se abre la app: esto confirma que de verdad salió. */
+export async function confirmSent(messageId: string): Promise<OutreachState> {
+  if (!UUID.test(messageId)) return { error: "Datos inválidos." };
+  const a = await requireAdmin();
+  const { data, error } = await a.supabase
+    .from("messages")
+    .update({ confirmed_at: new Date().toISOString() })
+    .eq("id", messageId)
+    .eq("direction", "outbound")
+    .eq("status", "sent")
+    .is("confirmed_at", null)
+    .select("id");
+  if (error || !data?.length) return { error: NOT_PENDING };
+  await auditMessage(a, "message.delivery_confirmed", messageId);
+  refresh();
+  return { done: "Confirmado: salió." };
+}
+
+/**
+ * No salió: el mensaje queda como no enviado y se arma un borrador con el mismo texto. La firma ya se
+ * usó, así que para mandarlo hay que firmarlo de nuevo. Si era un seguimiento, el número pasa al borrador.
+ */
+export async function markNotSent(messageId: string): Promise<OutreachState> {
+  if (!UUID.test(messageId)) return { error: "Datos inválidos." };
+  const a = await requireAdmin();
+  const { data: m } = await a.supabase
+    .from("messages")
+    .select("id,body,variant,followup_number,conversation_id,conversations(lead_id)")
+    .eq("id", messageId)
+    .eq("direction", "outbound")
+    .eq("status", "sent")
+    .is("confirmed_at", null)
+    .maybeSingle();
+  if (!m) return { error: NOT_PENDING };
+  const { data: failed, error } = await a.supabase
+    .from("messages")
+    .update({ status: "failed", followup_number: null })
+    .eq("id", m.id)
+    .eq("status", "sent")
+    .is("confirmed_at", null)
+    .select("id");
+  if (error || !failed?.length) return { error: NOT_PENDING };
+
+  const { data: copy } = await a.supabase
+    .from("messages")
+    .insert({
+      conversation_id: m.conversation_id,
+      direction: "outbound",
+      status: "draft",
+      body: m.body,
+      variant: m.variant,
+      followup_number: m.followup_number,
+    })
+    .select("id")
+    .single();
+
+  // Si era lo único que le habíamos mandado, deja de figurar como contactado.
+  const leadId = m.conversations?.lead_id;
+  if (leadId) {
+    const { count, error: cErr } = await a.supabase
+      .from("messages")
+      .select("id,conversations!inner(lead_id)", { count: "exact", head: true })
+      .eq("conversations.lead_id", leadId)
+      .eq("direction", "outbound")
+      .eq("status", "sent");
+    if (!cErr && count === 0) await a.supabase.from("leads").update({ status: "demo_ready" }).eq("id", leadId).eq("status", "contacted");
+  }
+  await auditMessage(a, "message.not_sent", m.id, copy ? { draft: copy.id } : {});
+  refresh();
+  return copy
+    ? { done: "Quedó como que no salió. Hay un borrador con el mismo texto: pedí la firma de nuevo para mandarlo." }
+    : { error: "Quedó como que no salió, pero no se pudo armar el borrador. Redactá otro desde la demo." };
 }

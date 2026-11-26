@@ -644,10 +644,12 @@ export type Database = {
         Row: {
           body: string
           body_hash: string
+          confirmed_at: string | null
           conversation_id: string
           created_at: string
           direction: string
           followup_number: number | null
+          handled_at: string | null
           id: string
           provider: string | null
           provider_message_id: string | null
@@ -659,10 +661,12 @@ export type Database = {
         Insert: {
           body: string
           body_hash?: string
+          confirmed_at?: string | null
           conversation_id: string
           created_at?: string
           direction: string
           followup_number?: number | null
+          handled_at?: string | null
           id?: string
           provider?: string | null
           provider_message_id?: string | null
@@ -674,10 +678,12 @@ export type Database = {
         Update: {
           body?: string
           body_hash?: string
+          confirmed_at?: string | null
           conversation_id?: string
           created_at?: string
           direction?: string
           followup_number?: number | null
+          handled_at?: string | null
           id?: string
           provider?: string | null
           provider_message_id?: string | null

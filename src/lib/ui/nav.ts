@@ -32,6 +32,8 @@ export type ThreadRow = {
   status: string;
   created_at: string;
   sent_at: string | null;
+  /** Lo que escribió y se le contestó por fuera del panel: cuenta como respuesta nuestra en ese momento. */
+  handled_at?: string | null;
   lead_id: string | null | undefined;
 };
 
@@ -43,15 +45,19 @@ export function unansweredLeads(rows: readonly ThreadRow[]): Set<string> {
   return new Set(waitingSince(rows).keys());
 }
 
-/** Los que esperan respuesta y desde cuándo (lo último que escribieron). */
+/**
+ * Los que esperan respuesta y desde cuándo (lo último que escribieron). Una respuesta marcada como
+ * contestada por fuera cuenta como un mensaje nuestro en el momento en que se marcó.
+ */
 export function waitingSince(rows: readonly ThreadRow[]): Map<string, string> {
   const latest = new Map<string, { at: string; inbound: boolean }>();
   for (const r of rows) {
     if (!r.lead_id) continue;
-    const inbound = r.direction === "inbound" && r.status === "received";
+    const received = r.direction === "inbound" && r.status === "received";
     const outbound = r.direction === "outbound" && r.status === "sent";
-    if (!inbound && !outbound) continue;
-    const at = r.sent_at ?? r.created_at;
+    if (!received && !outbound) continue;
+    const inbound = received && !r.handled_at;
+    const at = received && r.handled_at ? r.handled_at : (r.sent_at ?? r.created_at);
     const prev = latest.get(r.lead_id);
     if (!prev || at > prev.at || (at === prev.at && !inbound)) latest.set(r.lead_id, { at, inbound });
   }

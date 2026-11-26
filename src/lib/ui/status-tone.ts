@@ -50,6 +50,7 @@ const MESSAGE: Record<string, Tone> = {
   approved: "listo",
   queued: "listo",
   sent: "enviado",
+  failed: "cerrado",
   received: "resp",
 };
 
@@ -82,6 +83,7 @@ const MESSAGE_LABEL: Record<string, string> = {
   approved: "Aprobado",
   queued: "En cola",
   sent: "Enviado",
+  failed: "No salió",
   received: "Recibido",
 };
 

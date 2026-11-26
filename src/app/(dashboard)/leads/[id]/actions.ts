@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { isLeadStatus } from "@/lib/leads/status";
 import { toLeadInput } from "@/lib/leads/input";
@@ -244,4 +244,78 @@ export async function auditWebsite(leadId: string) {
   });
   revalidatePath(`/leads/${leadId}`);
   revalidatePath("/leads");
+}
+
+async function inboundOf(a: Awaited<ReturnType<typeof requireAdmin>>, leadId: string) {
+  const { data, error } = await a.supabase.from("conversations").select("id").eq("lead_id", leadId);
+  return error ? null : (data ?? []).map((c) => c.id);
+}
+
+/**
+ * Le contestaste por fuera del panel (por teléfono, desde el WhatsApp directo): deja de estar para
+ * contestar hasta que escriba de nuevo. No registra qué le dijiste.
+ */
+export async function markReplyHandled(leadId: string): Promise<LeadActionState> {
+  if (!UUID.test(leadId)) return { error: "Datos inválidos." };
+  const a = await requireAdmin();
+  const convs = await inboundOf(a, leadId);
+  if (!convs) return { error: "No se pudo marcar. Probá de nuevo." };
+  const { data, error } = convs.length
+    ? await a.supabase
+        .from("messages")
+        .update({ handled_at: new Date().toISOString() })
+        .in("conversation_id", convs)
+        .eq("direction", "inbound")
+        .eq("status", "received")
+        .is("handled_at", null)
+        .select("id")
+    : { data: [], error: null };
+  if (error) return { error: "No se pudo marcar. Probá de nuevo." };
+  if (!data?.length) return { error: "No hay respuestas sin contestar." };
+  await a.supabase.from("audit_events").insert({
+    actor_id: a.user.id,
+    action: "lead.reply_handled",
+    entity_type: "lead",
+    entity_id: leadId,
+    metadata: { messages: data.length },
+  });
+  revalidatePath(`/leads/${leadId}`);
+  refresh();
+  return { ok: "Marcada como contestada." };
+}
+
+/** Deshace la última marca de "contestada por fuera": vuelve a estar para contestar. */
+export async function undoReplyHandled(leadId: string): Promise<LeadActionState> {
+  if (!UUID.test(leadId)) return { error: "Datos inválidos." };
+  const a = await requireAdmin();
+  const convs = await inboundOf(a, leadId);
+  if (!convs) return { error: "No se pudo deshacer. Probá de nuevo." };
+  const { data: last } = convs.length
+    ? await a.supabase
+        .from("messages")
+        .select("handled_at")
+        .in("conversation_id", convs)
+        .not("handled_at", "is", null)
+        .order("handled_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
+  if (!last?.handled_at) return { error: "No hay nada para deshacer." };
+  const { data, error } = await a.supabase
+    .from("messages")
+    .update({ handled_at: null })
+    .in("conversation_id", convs)
+    .eq("handled_at", last.handled_at)
+    .select("id");
+  if (error || !data?.length) return { error: "No se pudo deshacer. Probá de nuevo." };
+  await a.supabase.from("audit_events").insert({
+    actor_id: a.user.id,
+    action: "lead.reply_handled_undone",
+    entity_type: "lead",
+    entity_id: leadId,
+    metadata: { messages: data.length },
+  });
+  revalidatePath(`/leads/${leadId}`);
+  refresh();
+  return { ok: "Deshecho: vuelve a estar para contestar." };
 }

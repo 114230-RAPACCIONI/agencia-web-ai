@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { decideApproval, publishDemo, requestApproval } from "../demos/[id]/actions";
 import { decideSendApproval, sendMessage } from "../demos/[id]/outreach-actions";
+import { markReplyHandled } from "../leads/[id]/actions";
 import { decideTermsApproval } from "../leads/[id]/project-actions";
 
 /**
@@ -19,7 +20,8 @@ export type HoyOp =
   | "reject_msg"
   | "send"
   | "sign_terms"
-  | "reject_terms";
+  | "reject_terms"
+  | "handled";
 
 export type HoyState = { op: HoyOp; error?: string; link?: string; href?: string; done?: string } | null;
 
@@ -79,10 +81,14 @@ async function run(op: HoyOp, f: FormData): Promise<Omit<NonNullable<HoyState>, 
         ? { done: op === "sign_terms" ? "Condiciones firmadas." : "Condiciones rechazadas." }
         : { error: "No se pudo registrar la decisión." };
     }
+    case "handled": {
+      const r = await markReplyHandled(id);
+      return r?.error ? { error: r.error } : { done: r?.ok ?? "Marcada como contestada." };
+    }
   }
 }
 
-const OPS = new Set<HoyOp>(["sign_publish", "reject_demo", "request_demo", "publish", "sign_msg", "reject_msg", "send", "sign_terms", "reject_terms"]);
+const OPS = new Set<HoyOp>(["sign_publish", "reject_demo", "request_demo", "publish", "sign_msg", "reject_msg", "send", "sign_terms", "reject_terms", "handled"]);
 
 export async function hoyAction(_prev: HoyState, form: FormData): Promise<HoyState> {
   const op = s(form, "op") as HoyOp;

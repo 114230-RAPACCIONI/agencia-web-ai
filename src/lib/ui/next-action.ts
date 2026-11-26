@@ -95,7 +95,7 @@ function channelAction(channels: readonly ChannelState[]): DemoNextAction {
     return {
       key: "await_reply",
       title: "Esperar la respuesta",
-      detail: "El mensaje salió. Cuando conteste, registrá la respuesta en la conversación.",
+      detail: "Quedó como enviado. Cuando conteste, registrá la respuesta en la conversación.",
       emphasis: "pasiva",
       step: DEMO_STEPS.length,
     };

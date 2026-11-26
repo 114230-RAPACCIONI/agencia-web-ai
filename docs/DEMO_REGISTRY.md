@@ -52,6 +52,8 @@ Hoy solo barbería y peluquería tienen acento rotativo. **Pendiente**: ejes equ
 | Cafetería | `cafeteria` | `cafeteria-template.tsx` | Jost | Jost | Menta, rosa, verde profundo sobre blanco | Un círculo gigante recortado, marco que cambia, carta con viñetas circulares, cupón | Foto flotante, reloj de apertura en vivo, video circular | Dreams Café |
 | Estudio de pilates | `pilates` | `pilates-template.tsx` | Imbue | Albert Sans | Escarcha, pizarra, un acento verde azulado | Frase como composición con video en el medio, filas de tono, fotos escalonadas | Compás de respiración, bucle de video | Motiva Studio Pilates |
 
+Miniatura de cada plantilla para las vidrieras del panel: `public/demo-assets/templates/<id>/thumb.jpg`, capturada de `/dev/plantilla/<id>` (solo en desarrollo, con el contenido de partida del rubro) igual que las páginas a medida (ver `docs/DEMO_A_MEDIDA.md`, Verificar). Si se cambia el arranque de una plantilla, se vuelve a capturar.
+
 ## Rubros pendientes
 Los 14 rubros de la lista del admin **no están en el repo**: pegarla acá. Hay prompts de referencia para: constructoras, inmobiliarias, clínicas, marcas (listos) y industriales, B2B, energía y hoteles (pendientes en `docs/ui-prompts/README.md`).
 
@@ -60,4 +62,5 @@ Los 14 rubros de la lista del admin **no están en el repo**: pegarla acá. Hay 
 - Toda plantilla de `TEMPLATES` tiene una fila acá, y viceversa.
 - Cada plantilla se renderiza con contenido completo y vacío sin romper.
 - Ningún par de plantillas comparte tipografía de titular.
+- Cada plantilla tiene su miniatura de 640 × 400 y menos de 120 KB (`tests/unit/ui-thumbs.test.ts`).
 - Los textos de cada plantilla no contienen datos de negocios inventados (precios, reseñas, años).

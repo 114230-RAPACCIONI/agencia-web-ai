@@ -23,7 +23,7 @@ const HINT: Record<ApprovalTab, string> = {
   demos: "Abrí cada demo antes de firmarla. Firmada queda lista para publicar; rechazada vuelve a borrador.",
   publicar: "Publicar activa la demo. El link para el negocio se arma recién al mandar el mensaje.",
   mensajes: "Leé el texto entero antes de firmar. Si después se edita, la firma deja de valer.",
-  mandar: "Se mandan de a uno: queda como enviado y se abre WhatsApp o el mail con el texto y un link nuevo.",
+  mandar: "Se mandan de a uno: queda como enviado y se abre WhatsApp o el mail con el texto y un link nuevo. Después confirmá si salió.",
   condiciones: "Sin las condiciones firmadas, la propuesta no puede pasar a En curso.",
   revisar: "Las preparó el piloto automático. Hay que leer y corregir el texto de cada una y marcarlo como revisado.",
 };
@@ -32,7 +32,7 @@ const EMPTY: Record<ApprovalTab, string> = {
   demos: "No hay demos esperando tu firma",
   publicar: "No hay demos firmadas para publicar",
   mensajes: "No hay mensajes esperando tu firma",
-  mandar: "No hay mensajes firmados para mandar",
+  mandar: "No hay mensajes para mandar ni para confirmar",
   condiciones: "No hay condiciones esperando tu firma",
   revisar: "No hay demos con el texto por revisar",
 };
@@ -42,7 +42,7 @@ export default async function AprobacionesPage({ searchParams }: { searchParams:
   const asked = parseApprovalTab((await searchParams).tab);
   const now = requestTime();
 
-  const [demos, approvals, messages, settings, sentToday] = await Promise.all([
+  const [demos, approvals, messages, settings, sentToday, unconfirmed] = await Promise.all([
     supabase
       .from("demos")
       .select(`id,status,lead_id,custom_page,template,design_spec,content,created_at,updated_at,leads(${LEAD_REF})`)
@@ -64,17 +64,26 @@ export default async function AprobacionesPage({ searchParams }: { searchParams:
       .limit(200),
     supabase.from("app_settings").select("outreach_paused").maybeSingle(),
     supabase.from("messages").select("id", { count: "exact", head: true }).eq("direction", "outbound").eq("status", "sent").gte("sent_at", startOfToday(now)),
+    supabase
+      .from("messages")
+      .select(`id,body,followup_number,created_at,sent_at,conversations(channel,lead_id,leads(${LEAD_REF}))`)
+      .eq("direction", "outbound")
+      .eq("status", "sent")
+      .is("confirmed_at", null)
+      .order("sent_at")
+      .limit(200),
   ]);
 
   const live = approvals.data ?? [];
   const termsIds = live.filter((a) => a.kind === "accept_terms" && a.status === "pending" && a.project_id).map((a) => a.project_id!);
+  const sentMsgs = [...(messages.data ?? []), ...(unconfirmed.data ?? [])];
   const leadIds = [
-    ...new Set([...(messages.data ?? []).map((m) => m.conversations?.lead_id), ...live.filter((a) => a.kind === "accept_terms").map((a) => a.lead_id)]),
+    ...new Set([...sentMsgs.map((m) => m.conversations?.lead_id), ...live.filter((a) => a.kind === "accept_terms").map((a) => a.lead_id)]),
   ].filter((v): v is string => !!v);
 
-  const msgLeads = [...new Set((messages.data ?? []).map((m) => m.conversations?.lead_id))].filter((v): v is string => !!v);
+  const msgLeads = [...new Set(sentMsgs.map((m) => m.conversations?.lead_id))].filter((v): v is string => !!v);
   const [published, projects, inbound] = await Promise.all([
-    leadIds.length ? supabase.from("demos").select("id,lead_id,custom_page").eq("status", "published").in("lead_id", leadIds) : null,
+    leadIds.length ? supabase.from("demos").select("id,lead_id,custom_page,template").eq("status", "published").in("lead_id", leadIds) : null,
     termsIds.length ? supabase.from("projects").select(`id,name,price_amount,currency,lead_id,leads(${LEAD_REF})`).in("id", termsIds) : null,
     // Solo para nombrar "Respuesta" al mensaje que contesta: si falla, el mensaje se nombra como primero.
     msgLeads.length
@@ -82,7 +91,7 @@ export default async function AprobacionesPage({ searchParams }: { searchParams:
       : null,
   ]);
 
-  const failed = [demos, approvals, messages, settings, published, projects].some((r) => r?.error);
+  const failed = [demos, approvals, messages, settings, published, projects, unconfirmed].some((r) => r?.error);
   // Sin poder leer el ajuste, se trata como pausado: nunca se ofrece mandar a ciegas.
   const paused = settings.error ? true : (settings.data?.outreach_paused ?? true);
 
@@ -94,6 +103,7 @@ export default async function AprobacionesPage({ searchParams }: { searchParams:
       published: published?.data ?? [],
       projects: projects?.data ?? [],
       inbound: (inbound?.data ?? []).map((m) => ({ leadId: m.conversations.lead_id, at: m.sent_at ?? m.created_at })),
+      unconfirmed: unconfirmed.data ?? [],
     },
     now,
     !!approvals.error,
@@ -162,7 +172,7 @@ export default async function AprobacionesPage({ searchParams }: { searchParams:
             <p className="mb-3 max-w-[80ch] text-sm text-ink-2">{HINT[tab]}</p>
           )}
 
-          {tab === "mandar" && paused && rows.length > 0 && (
+          {tab === "mandar" && paused && rows.some((r) => !r.unconfirmed) && (
             <p className="mb-3 rounded-control border border-line bg-sunk px-4 py-3 text-sm">
               <strong className="font-semibold">Los envíos están pausados.</strong> Reanudalos en{" "}
               <Link href="/ajustes" className="font-semibold text-toldo underline underline-offset-3">

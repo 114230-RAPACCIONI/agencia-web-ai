@@ -5,7 +5,14 @@ import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { hoyAction, type HoyOp } from "./actions";
 
-export type DecisionButton = { op: HoyOp; label: string; variant: "firma" | "default" | "outline" | "ghost"; disabled?: boolean };
+export type DecisionButton = {
+  op: HoyOp;
+  label: string;
+  variant: "firma" | "default" | "outline" | "ghost";
+  disabled?: boolean;
+  /** Va después de los links: una salida secundaria cuando el link es la acción principal. */
+  after?: boolean;
+};
 
 /**
  * Botones de la decisión del atril. Uno solo por selección y siempre en el mismo lugar del árbol:
@@ -30,6 +37,11 @@ export function DecisionForm({
 }) {
   const [state, action, pending] = useActionState(hoyAction, null);
   const [last, setLast] = useState<HoyOp | null>(null);
+  const btn = (b: DecisionButton) => (
+    <Button key={b.op} type="submit" name="op" value={b.op} variant={b.variant} disabled={pending || b.disabled} onClick={() => setLast(b.op)}>
+      {pending && last === b.op ? "Un momento…" : b.label}
+    </Button>
+  );
   return (
     <form
       action={action}
@@ -48,20 +60,9 @@ export function DecisionForm({
       ))}
       {(buttons.length > 0 || children) && (
         <div className="flex flex-wrap items-center gap-2">
-          {buttons.map((b) => (
-            <Button
-              key={b.op}
-              type="submit"
-              name="op"
-              value={b.op}
-              variant={b.variant}
-              disabled={pending || b.disabled}
-              onClick={() => setLast(b.op)}
-            >
-              {pending && last === b.op ? "Un momento…" : b.label}
-            </Button>
-          ))}
+          {buttons.filter((b) => !b.after).map(btn)}
           {children}
+          {buttons.filter((b) => b.after).map(btn)}
         </div>
       )}
       <div aria-live="polite" className="empty:hidden">

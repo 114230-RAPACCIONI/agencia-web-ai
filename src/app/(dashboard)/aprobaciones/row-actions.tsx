@@ -7,13 +7,15 @@ import type { ApprovalRow } from "@/lib/ui/approvals";
 import { cn } from "@/lib/utils";
 import { hoyAction } from "../_hoy/actions";
 import { sendMessage } from "../demos/[id]/outreach-actions";
+import { SentCheck } from "../demos/[id]/outreach-panel";
 import { RowBody } from "./row";
 
-type Sent = { row: ApprovalRow; href: string };
+type Sent = { row: ApprovalRow; href?: string };
 
 /**
  * Los mensajes firmados se mandan de a uno. Lo recién mandado queda a la vista con su link aunque
  * la lista se refresque y la fila ya no venga: si se pierde el link, hay que redactar otro mensaje.
+ * Lo mandado sin confirmar pide el "¿Salió?".
  */
 export function SendList({ rows, paused, empty }: { rows: readonly ApprovalRow[]; paused: boolean; empty: ReactNode }) {
   const [sent, setSent] = useState<Record<string, Sent>>({});
@@ -26,6 +28,9 @@ export function SendList({ rows, paused, empty }: { rows: readonly ApprovalRow[]
     .filter((r) => !rows.some((x) => x.id === r.id));
   const list = [...kept, ...rows];
   if (!list.length) return empty;
+
+  // Confirmado o no, la fila sigue a la vista con el resultado aunque la lista ya no la traiga.
+  const keep = (r: ApprovalRow) => setSent((s) => ({ ...s, [r.id]: { ...s[r.id], row: { ...r, unconfirmed: true } } }));
 
   function send(r: ApprovalRow) {
     if (!r.demoId) return;
@@ -47,17 +52,22 @@ export function SendList({ rows, paused, empty }: { rows: readonly ApprovalRow[]
         return (
           <li key={r.id} className="pl-4">
             <RowBody row={r}>
-              {done ? (
-                <div className="grid gap-1 text-sm">
-                  <a
-                    href={done.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-toldo underline underline-offset-3"
-                  >
-                    Abrir y mandar ahora <ExternalLink className="size-4" aria-hidden />
-                  </a>
-                  <span className="text-ink-2">Quedó como enviado. Si cerrás esta pantalla sin abrirlo, el link se pierde y hay que redactar otro mensaje.</span>
+              {done?.href || r.unconfirmed ? (
+                <div className="grid gap-2 text-sm">
+                  {done?.href && (
+                    <div className="grid gap-1">
+                      <a
+                        href={done.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-toldo underline underline-offset-3"
+                      >
+                        Abrir y mandar ahora <ExternalLink className="size-4" aria-hidden />
+                      </a>
+                      <span className="text-ink-2">Quedó como enviado. Si cerrás esta pantalla sin abrirlo, el link se pierde y hay que redactar otro mensaje.</span>
+                    </div>
+                  )}
+                  <SentCheck messageId={r.messageId ?? r.id} name={r.name} onDone={() => keep(r)} />
                 </div>
               ) : (
                 <div className="grid justify-items-start gap-1.5">

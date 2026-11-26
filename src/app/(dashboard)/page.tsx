@@ -43,7 +43,7 @@ export default async function HoyPage({ searchParams }: { searchParams: Promise<
   const today = startOfToday(now);
   const head = { count: "exact", head: true } as const;
 
-  const [demos, approvals, messages, threads, settings, lastRun, sentToday, fresh, events, ...byStatus] = await Promise.all([
+  const [demos, approvals, messages, threads, settings, lastRun, sentToday, fresh, events, unconfirmed, ...byStatus] = await Promise.all([
     supabase
       .from("demos")
       .select(`id,status,lead_id,custom_page,template,design_spec,content,created_at,updated_at,leads(${LEAD_REF})`)
@@ -65,7 +65,7 @@ export default async function HoyPage({ searchParams }: { searchParams: Promise<
       .limit(200),
     supabase
       .from("messages")
-      .select(`direction,status,body,created_at,sent_at,conversations(channel,lead_id,leads(${LEAD_REF}))`)
+      .select(`direction,status,body,created_at,sent_at,handled_at,conversations(channel,lead_id,leads(${LEAD_REF}))`)
       .in("status", ["sent", "received"])
       .order("created_at", { ascending: false })
       .limit(1000),
@@ -80,6 +80,14 @@ export default async function HoyPage({ searchParams }: { searchParams: Promise<
       .order("created_at", { ascending: false })
       .limit(4),
     supabase.from("audit_events").select("action,entity_id,metadata,created_at").in("action", DONE_ACTIONS).gte("created_at", today).order("created_at", { ascending: false }).limit(20),
+    supabase
+      .from("messages")
+      .select(`id,body,followup_number,created_at,sent_at,conversations(channel,lead_id,leads(${LEAD_REF}))`)
+      .eq("direction", "outbound")
+      .eq("status", "sent")
+      .is("confirmed_at", null)
+      .order("sent_at")
+      .limit(200),
     ...LEAD_STATUSES.map((s) => supabase.from("leads").select("id", head).eq("status", s)),
   ]);
 
@@ -97,6 +105,7 @@ export default async function HoyPage({ searchParams }: { searchParams: Promise<
   const leadIds = [
     ...new Set([
       ...(messages.data ?? []).map((m) => m.conversations?.lead_id),
+      ...(unconfirmed.data ?? []).map((m) => m.conversations?.lead_id),
       ...replies.map((r) => r.leadId),
       ...liveApprovals.filter((a) => a.kind === "accept_terms").map((a) => a.lead_id),
     ]),
@@ -105,16 +114,16 @@ export default async function HoyPage({ searchParams }: { searchParams: Promise<
   const idsOf = (action: string) => doneEvents.flatMap((e) => (e.action === action && e.entity_id ? [e.entity_id] : []));
 
   const [published, projects, doneDemos, doneMsgs, doneProjects] = await Promise.all([
-    leadIds.length ? supabase.from("demos").select("id,lead_id,custom_page").eq("status", "published").in("lead_id", leadIds) : null,
+    leadIds.length ? supabase.from("demos").select("id,lead_id,custom_page,template").eq("status", "published").in("lead_id", leadIds) : null,
     termsIds.length ? supabase.from("projects").select(`id,name,price_amount,currency,lead_id,leads(${LEAD_REF})`).in("id", termsIds) : null,
-    idsOf("demo.published").length ? supabase.from("demos").select(`id,custom_page,leads(${LEAD_REF})`).in("id", idsOf("demo.published")) : null,
+    idsOf("demo.published").length ? supabase.from("demos").select(`id,custom_page,template,leads(${LEAD_REF})`).in("id", idsOf("demo.published")) : null,
     idsOf("message.sent_manual").length
-      ? supabase.from("messages").select(`id,followup_number,conversations(channel,leads(${LEAD_REF}))`).in("id", idsOf("message.sent_manual"))
+      ? supabase.from("messages").select(`id,status,followup_number,conversations(channel,leads(${LEAD_REF}))`).in("id", idsOf("message.sent_manual"))
       : null,
     idsOf("project.terms_approved").length ? supabase.from("projects").select(`id,name,leads(${LEAD_REF})`).in("id", idsOf("project.terms_approved")) : null,
   ]);
 
-  const failed = [demos, approvals, messages, threads, settings, fresh, published, projects].some((r) => r?.error);
+  const failed = [demos, approvals, messages, threads, settings, fresh, published, projects, unconfirmed].some((r) => r?.error);
 
   const paused = !!settings.data?.outreach_paused;
   const built = buildQueue(
@@ -125,6 +134,7 @@ export default async function HoyPage({ searchParams }: { searchParams: Promise<
       published: published?.data ?? [],
       replies,
       projects: projects?.data ?? [],
+      unconfirmed: unconfirmed.data ?? [],
     },
     now,
   );
@@ -143,12 +153,13 @@ export default async function HoyPage({ searchParams }: { searchParams: Promise<
       const d = doneDemos?.data?.find((x) => x.id === e.entity_id);
       if (!d) return [];
       const exp = (e.metadata as { expires_at?: string } | null)?.expires_at;
-      return [{ key: `${e.action}:${e.entity_id}`, name: d.leads?.business_name ?? "—", meta: leadMeta(d.leads?.category, d.leads?.city), what: "Demo publicada", detail: exp ? `Link de 14 días, vence el ${dayMonth(exp)}` : "Link de 14 días", at, tag: { tone: statusTone("demo", "published"), text: "Publicada" }, mark: "Firmada", thumb: demoThumb(d.custom_page), shop: "publicada" }];
+      return [{ key: `${e.action}:${e.entity_id}`, name: d.leads?.business_name ?? "—", meta: leadMeta(d.leads?.category, d.leads?.city), what: "Demo publicada", detail: exp ? `Link de 14 días, vence el ${dayMonth(exp)}` : "Link de 14 días", at, tag: { tone: statusTone("demo", "published"), text: "Publicada" }, mark: "Firmada", thumb: demoThumb(d.custom_page, d.template), shop: "publicada" }];
     }
     if (e.action === "message.sent_manual") {
       const m = doneMsgs?.data?.find((x) => x.id === e.entity_id);
       const l = m?.conversations?.leads;
-      if (!m) return [];
+      // Lo que se marcó como "no salió" no se hizo.
+      if (!m || m.status === "failed") return [];
       return [{ key: `${e.action}:${e.entity_id}`, name: l?.business_name ?? "—", meta: leadMeta(l?.category, l?.city), what: messageWhat(m.conversations?.channel, m.followup_number), detail: "Mandado por vos", at, tag: { tone: statusTone("lead", "contacted"), text: "Contactado" }, mark: "Mandado", thumb: null, shop: "publicada" }];
     }
     const p = doneProjects?.data?.find((x) => x.id === e.entity_id);

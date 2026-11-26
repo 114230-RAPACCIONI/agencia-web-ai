@@ -15,6 +15,7 @@ import { LINK_MARK } from "@/lib/outreach/message";
 import { CHANNEL_LABEL, dayMonth, deadline, missingLine, when, type Selection, type ShopState } from "@/lib/ui/today";
 import { answersReply, demoKind } from "@/lib/ui/today-queue";
 import { DesignBrief } from "../demos/[id]/content-form";
+import { SentCheck } from "../demos/[id]/outreach-panel";
 import { demoThumb } from "@/lib/ui/thumbs";
 import { convHref, REPLY_HOW } from "@/lib/ui/conversations";
 import { DecisionForm, type DecisionButton } from "./decision-form";
@@ -77,7 +78,7 @@ function Act({
 const linkBtn = (variant: "outline" | "default" | "ghost" = "outline") => buttonVariants({ variant });
 
 function Live(props: { template: string | null; content: unknown; designSpec: unknown; customPage: string | null }) {
-  const thumb = demoThumb(props.customPage);
+  const thumb = demoThumb(props.customPage, props.template);
   return (
     <>
       <span className="sr-only">Vista previa de la demo</span>
@@ -290,7 +291,7 @@ async function MessageAtril({ a, id, now, paused }: { a: Admin; id: string; now:
   const sel = `msg:${id}`;
   const { data: m } = await a.supabase
     .from("messages")
-    .select("id,status,body,followup_number,created_at,sent_at,conversations(channel,lead_id,leads(business_name,phone,email))")
+    .select("id,status,body,followup_number,created_at,sent_at,confirmed_at,conversations(channel,lead_id,leads(business_name,phone,email))")
     .eq("id", id)
     .eq("direction", "outbound")
     .maybeSingle();
@@ -385,10 +386,20 @@ async function MessageAtril({ a, id, now, paused }: { a: Admin; id: string; now:
     action = (
       <NextAction
         emphasis="pasiva"
-        title={m.status === "sent" ? `Mensaje mandado a ${name}` : `El mensaje para ${name} volvió a borrador`}
-        detail={m.status === "sent" ? `Salió ${when(m.sent_at, now)}. Cuando conteste, registrá la respuesta.` : "Editalo y pedí la firma de nuevo desde la demo."}
+        title={
+          m.status === "sent" ? `Mensaje mandado a ${name}` : m.status === "failed" ? `El mensaje a ${name} no salió` : `El mensaje para ${name} volvió a borrador`
+        }
+        detail={
+          m.status === "failed"
+            ? "Quedó un borrador con el mismo texto en la demo: pedí la firma de nuevo para mandarlo."
+            : m.status !== "sent"
+            ? "Editalo y pedí la firma de nuevo desde la demo."
+            : m.confirmed_at
+              ? `Salió ${when(m.sent_at, now)}. Cuando conteste, registrá la respuesta.`
+              : `Quedó como enviado ${when(m.sent_at, now)}, al abrir la app.`
+        }
       >
-        <Act sel={sel} fields={{ id: m.id, demo: demoId }}>
+        <Act sel={sel} fields={{ id: m.id, demo: demoId }} before={m.status === "sent" && !m.confirmed_at ? <SentCheck messageId={m.id} name={name} /> : undefined}>
           {demoId && (
             <Link href={`/demos/${demoId}`} className={linkBtn()}>
               Abrir la demo
@@ -455,6 +466,7 @@ async function ReplyAtril({ a, leadId, now }: { a: Admin; leadId: string; now: n
           sel={sel}
           aviso={demo ? undefined : "No tiene una demo publicada: sin ella no se puede mandar un mensaje desde el panel."}
           fields={{ id: lead.id }}
+          buttons={[{ op: "handled", label: "Ya le contesté por fuera", variant: "outline", after: true }]}
         >
           {demo && (
             <Link href={`/demos/${demo.id}`} className={linkBtn("default")}>

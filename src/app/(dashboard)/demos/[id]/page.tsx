@@ -170,7 +170,7 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
       .maybeSingle(),
     supabase.from("app_settings").select("outreach_paused").maybeSingle(),
     published
-      ? supabase.from("conversations").select("channel,messages(id,status,body,direction,created_at,sent_at)").eq("lead_id", demo.lead_id)
+      ? supabase.from("conversations").select("channel,messages(id,status,body,direction,created_at,sent_at,handled_at,confirmed_at)").eq("lead_id", demo.lead_id)
       : Promise.resolve({ data: [], error: null }),
     published
       ? supabase.from("approvals").select("message_id,status").eq("lead_id", demo.lead_id).eq("kind", "send_message").is("consumed_at", null)
@@ -314,7 +314,11 @@ export default async function DemoPage({ params }: { params: Promise<{ id: strin
               to={to}
               missing={ch === "whatsapp" ? "Sin teléfono" : "Sin email"}
               leadHref={`/leads/${demo.lead_id}`}
-              message={m ? { id: m.id, status: m.status, body: m.body, sentText: when(m.sent_at ?? m.created_at, now) } : null}
+              message={
+                m
+                  ? { id: m.id, status: m.status, body: m.body, sentText: when(m.sent_at ?? m.created_at, now), unconfirmed: m.status === "sent" && !m.confirmed_at }
+                  : null
+              }
               reply={reply ? { body: reply.body, when: when(reply.created_at, now) } : null}
               approval={m ? (approvals.get(m.id) ?? null) : null}
               paused={paused}

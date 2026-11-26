@@ -64,7 +64,7 @@ export type QueueProject = {
   leads: LeadRef;
 };
 
-export type PublishedDemo = { id: string; lead_id: string; custom_page: string | null };
+export type PublishedDemo = { id: string; lead_id: string; custom_page: string | null; template?: string | null };
 
 export type QueueInput = {
   demos: readonly QueueDemo[];
@@ -73,6 +73,8 @@ export type QueueInput = {
   published: readonly PublishedDemo[];
   replies: readonly QueueReply[];
   projects: readonly QueueProject[];
+  /** Mandados sin confirmar que salieron. */
+  unconfirmed?: readonly (QueueMessage & { sent_at: string | null })[];
 };
 
 const t = (iso: string | null | undefined) => {
@@ -114,7 +116,7 @@ export function buildQueue(input: QueueInput, now: number): QueueItem[] {
   const pubByLead = new Map(input.published.map((p) => [p.lead_id, p]));
   const shopOf = (leadId: string) => {
     const p = pubByLead.get(leadId);
-    return { thumb: p ? demoThumb(p.custom_page) : null, shop: p ? ("publicada" as ShopState) : null };
+    return { thumb: p ? demoThumb(p.custom_page, p.template) : null, shop: p ? ("publicada" as ShopState) : null };
   };
 
   for (const d of input.demos) {
@@ -125,7 +127,7 @@ export function buildQueue(input: QueueInput, now: number): QueueItem[] {
       key: `demo:${d.id}`,
       what: demoKind(d),
       href: `/demos/${d.id}`,
-      thumb: demoThumb(d.custom_page),
+      thumb: demoThumb(d.custom_page, d.template),
       shop: (hasDesign ? "borrador" : "vacia") as ShopState,
     };
     if (d.status === "pending_approval") {
@@ -228,6 +230,27 @@ export function buildQueue(input: QueueInput, now: number): QueueItem[] {
         verb: "Firmar",
         sortAt: t(ap.expires_at),
       });
+  }
+
+  for (const m of input.unconfirmed ?? []) {
+    const conv = m.conversations;
+    if (!conv) continue;
+    const demo = pubByLead.get(conv.lead_id);
+    out.push({
+      key: `msg:${m.id}`,
+      kind: "msg_confirmar",
+      leadId: conv.lead_id,
+      name: conv.leads?.business_name ?? "—",
+      meta: leadMeta(conv.leads?.category, conv.leads?.city),
+      what: messageWhat(conv.channel, m.followup_number, answersReply(input.replies, { ...m, lead_id: conv.lead_id })),
+      detail: "Marcado como enviado, sin confirmar",
+      tag: { tone: "listo", text: "¿Salió?" },
+      when: past(m.sent_at ?? m.created_at, now),
+      verb: "Confirmar",
+      sortAt: t(m.sent_at ?? m.created_at),
+      href: demo ? `/demos/${demo.id}` : convHref("todas", conv.lead_id),
+      ...shopOf(conv.lead_id),
+    });
   }
 
   for (const r of input.replies) {

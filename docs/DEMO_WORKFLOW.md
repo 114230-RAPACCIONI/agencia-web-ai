@@ -1,5 +1,7 @@
 # Flujo obligatorio para crear o cambiar una plantilla de demo
 
+> **Demos nuevas: `docs/DEMO_A_MEDIDA.md`.** Este flujo queda para tocar las plantillas viejas, que ya no se asignan a demos nuevas.
+
 Se aplica cada vez que se toca una plantilla de `src/components/demo/`. Los rubros sin plantilla **no** pasan por este flujo: los resuelve el motor generativo (lane `generated`, ver `DEMO_REGISTRY.md`). Lo que sí se verifica a mano es el motor mismo y su biblioteca de piezas. Los comandos son skills de Claude Code (`/impeccable <comando> <archivo>`); no corren dentro de la app. **Ningún paso se saltea ni se reemplaza por criterio propio**: si falta un insumo, se detiene el trabajo y se avisa al admin.
 
 ## Insumos que se leen COMPLETOS antes de diseñar

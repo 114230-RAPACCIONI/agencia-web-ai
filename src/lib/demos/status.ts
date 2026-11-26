@@ -9,7 +9,7 @@ export const DEMO_STATUSES = [
 
 const LABELS: Record<string, string> = {
   draft: "Borrador",
-  pending_approval: "Esperando aprobación",
+  pending_approval: "Esperando tu firma",
   approved: "Aprobada",
   published: "Publicada",
   expired: "Vencida",

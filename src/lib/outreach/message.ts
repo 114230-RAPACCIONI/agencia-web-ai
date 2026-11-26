@@ -24,8 +24,17 @@ export function nextVariant(used: (string | null)[]): Variant {
   return VARIANTS.reduce((best, v) => ((counts.get(v) ?? 0) < (counts.get(best) ?? 0) ? v : best));
 }
 
-/** Primer contacto: se identifica, dice el motivo y ofrece la baja. El link va como marcador. Las 3 versiones difieren solo en el gancho. */
-export function defaultBody(lead: LeadForMessage, channel: Channel, sender: string, variant: Variant = "directo"): string {
+/**
+ * Primer contacto: se identifica, dice el motivo y ofrece la baja. El link va como marcador. Las 3 versiones
+ * difieren solo en el gancho; el ángulo (una línea sobre su web, verificada) se suma igual en cualquiera.
+ */
+export function defaultBody(
+  lead: LeadForMessage,
+  channel: Channel,
+  sender: string,
+  variant: Variant = "directo",
+  angle?: string | null,
+): string {
   const who = sender.trim() || "[TU NOMBRE]";
   const hook: Record<Variant, string[]> = {
     directo: [
@@ -42,7 +51,9 @@ export function defaultBody(lead: LeadForMessage, channel: Channel, sender: stri
     ],
   };
   const lines = [
-    ...hook[variant],
+    hook[variant][0],
+    ...(angle ? [angle] : []),
+    ...hook[variant].slice(1),
     "Si les interesa, me escriben por acá. Si no, avisenme y no les escribo más.",
   ];
   return channel === "email" ? lines.join("\n\n") : lines.join("\n");

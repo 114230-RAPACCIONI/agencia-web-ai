@@ -60,6 +60,15 @@ describe("plantillas", () => {
     expect(c.phone).toBe("");
     expect(c.about).toBe("");
   });
+
+  it("demo a medida: sin servicios de ejemplo y sin repetir la ciudad en la dirección", () => {
+    const lead = { business_name: "X", category: "cafetería", city: "Villa General Belgrano", phone: "1" };
+    const a = initialContent({ ...lead, address: "San Martín 10, Villa General Belgrano" }, null);
+    expect(a.services).toEqual([]);
+    expect(a.tagline).toBe("cafetería en Villa General Belgrano");
+    expect(a.address).toBe("San Martín 10, Villa General Belgrano");
+    expect(initialContent({ ...lead, address: "San Martín 10" }, null).address).toBe("San Martín 10, Villa General Belgrano");
+  });
 });
 
 describe("plantilla barbería", () => {

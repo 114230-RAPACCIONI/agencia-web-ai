@@ -4,12 +4,12 @@ Estado real (verificado en el código, 2026-10-26, actualizado tras visitas). �
 
 | # | Paso | Estado | Dónde / qué falta |
 |---|------|--------|-------------------|
-| 1 | Conseguir leads | ✅ | Alta manual y CSV en `/leads/new`; búsqueda por rubro + ciudad en OpenStreetMap en `/leads/search` (`src/lib/leads/osm.ts`), con vista previa y selección. Menos teléfonos que Google; Google Places queda opcional (pide API key). |
-| 2 | Validar / puntuar lead | ✅ | Score 0-100 con reglas fijas (`src/lib/leads/score.ts`): sin web, teléfono, rubro con plantilla, email, dirección, ciudad. Se calcula al cargar; "Recalcular scores" y orden por score en `/leads`. Si tiene web, "Analizar web" en `/leads/[id]` (`src/lib/leads/profile.ts`, cliente anti-SSRF) guarda HTTPS/responsive/tiempo/año en `lead_research`; suma +15 por "sin HTTPS" y +15 por "no adaptada a celular" (solo señales `verified`; el año y lo `estimado` no puntúan). Tras analizar, "Recalcular scores" mantiene el valor. |
-| 3 | Crear demo | ✅ | `/demos`, plantillas peluquería, barbería, taller (taller pendiente de rehacer). |
+| 1 | Conseguir leads | ✅ | Alta manual y CSV en `/leads/new`; búsqueda por rubro + ciudad + provincia opcional en OpenStreetMap en `/leads/search` (`src/lib/leads/osm.ts`, 21 rubros), con vista previa y selección. Las campañas guardan `province_code` (migración `20261125100000`). Menos teléfonos que Google; Google Places queda opcional (pide API key). |
+| 2 | Validar / puntuar lead | ✅ | Score 0-100 con reglas fijas (`src/lib/leads/score.ts`): sin web 45, teléfono 30, email 10, dirección 10, ciudad 5 (el rubro ya no suma: toda demo es a medida). Se calcula al cargar; "Recalcular scores" y orden por score en `/leads`. Si tiene web, "Analizar web" en `/leads/[id]` (`src/lib/leads/profile.ts`, cliente anti-SSRF) guarda HTTPS/responsive/tiempo/año en `lead_research`; suma +15 por "sin HTTPS" y +15 por "no adaptada a celular" (solo señales `verified`; el año y lo `estimado` no puntúan). Tras analizar, "Recalcular scores" mantiene el valor. |
+| 3 | Crear demo | ✅ | A medida, una página por negocio (`docs/DEMO_A_MEDIDA.md`). La demo nace «pendiente de diseño» con un resumen del lead para copiar a una sesión de Droid o Claude Code; la página se registra en `src/components/demo/custom/` y se asigna en `/demos/[id]` (migración `20261125110000`). El piloto automático solo deja la cola. Plantillas y motor generativo: ejemplos internos. |
 | 4 | Texto de la demo | ✅ | Botón "Generar con IA" en `/demos/[id]` (`generateContent` → `generateDemoCopy`, API de Anthropic, tope mensual, anti-invención) y alternativa copy-paste. Probado con key real. Sin generación en lote. |
-| 5 | Aprobar y publicar demo | ✅ | Aprobación con hash en la base, link `/d/[token]` (hash en DB, 14 días). |
-| 6 | Enviar el link al lead | ✅ | Envío asistido en `/demos/[id]`: aprobación, bajas, apertura de WhatsApp/mail. |
+| 5 | Aprobar y publicar demo | ✅ | Aprobación con hash en la base, link `/d/[token]` (hash en DB, 14 días). El link muestra en WhatsApp/mail el nombre del negocio: título, `og:*` e imagen 1200x630 (`opengraph-image.tsx`) con la paleta de la demo; con token inválido, título genérico e imagen 404. |
+| 6 | Enviar el link al lead | ✅ | Envío asistido en `/demos/[id]`: aprobación, bajas, apertura de WhatsApp/mail. El borrador suma una línea de ángulo si el último análisis de la web tiene una señal verificada (`src/lib/outreach/angle.ts`: no adaptada al celular > sin HTTPS > sitemap de hace 3+ años > invierte en publicidad); sin señal, el texto queda igual. |
 | 7 | Saber si abrió la demo | ✅ | `record_demo_view` cuenta aperturas (sin IP, ignora bots/previews). Se ve en `/demos/[id]`. |
 | 8 | Responder / seguimiento | ✅ | Respuestas a mano y baja en `/leads/[id]` (historial, estado → Respondió, baja con aviso). Sin WhatsApp API (no permite frío) → manual. |
 | 9 | Propuesta, cierre, proyecto | ✅ | UI en `/leads/[id]` ("Propuesta y proyecto"): `createProject` (nombre, precio, moneda, alcance; el lead pasa a Negociando) y `setProjectStatus` (En curso → lead Ganado; Cancelado desde propuesta → Perdido), con `audit_events`. La propuesta se manda fuera de la app. Lista global en `/proyectos`. Aprobación `accept_terms` verificada en la base (`projects_accept_guard`): salir de Propuesta (salvo cancelar) exige aprobación vigente con el hash de nombre/precio/moneda/alcance; se consume al usarla. `send_quote` no se usa: la propuesta se manda fuera de la app. |
@@ -22,7 +22,7 @@ Estado real (verificado en el código, 2026-10-26, actualizado tras visitas). �
 2. **Alta de leads** (paso 1): formulario + importación CSV. Sin esto no entra nada al embudo.
 3. **Visitas a la demo** (paso 7): registrar aperturas del link.
 4. **Bajas y respuestas** (paso 8): registrar respuestas a mano, lista de bajas.
-5. Plantillas nuevas solo cuando un lead real de ese rubro las necesite.
+5. Páginas a medida solo para leads reales que valga la pena contactar (cada una es trabajo de diseño).
 
 ## Diseño del envío asistido (paso 6)
 - Un mensaje por (lead, canal). Canales: WhatsApp y email.

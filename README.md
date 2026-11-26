@@ -11,4 +11,4 @@ npm run dev                  # http://localhost:3000
 Chequeos: `npm run lint && npm run typecheck && npm test && npm run build`
 
 ## Estado
-Etapa 1 (fundaciones) completa. El dashboard usa datos ficticios.
+Embudo completo en local: búsqueda de leads (OSM e importación de Overture Maps), score, análisis de web, demos a medida (una página por negocio), aprobación, envío asistido, aperturas, respuestas, proyectos, métricas y piloto automático. Estado por paso en `docs/MAPA.md`; despliegue en `docs/DEPLOYMENT.md`.

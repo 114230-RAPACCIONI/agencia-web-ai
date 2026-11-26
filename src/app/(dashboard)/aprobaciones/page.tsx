@@ -1,181 +1,230 @@
 import Link from "next/link";
+import { EmptyState } from "@/components/dashboard/empty-state";
+import { PageHeader } from "@/components/dashboard/page-header";
+import { SendCeiling } from "@/components/dashboard/send-ceiling";
+import { Tabs } from "@/components/dashboard/tabs";
+import { buttonVariants } from "@/components/ui/button";
 import { requireAdmin } from "@/lib/auth";
-import { parseDemoContent } from "@/lib/demos/content";
-import { SendButton } from "../demos/[id]/outreach-panel";
-import { sendMessage } from "../demos/[id]/outreach-actions";
+import { APPROVAL_TABS, approvalTabHref, buildApprovalTabs, decisionsSummary, defaultApprovalTab, parseApprovalTab, type ApprovalTab } from "@/lib/ui/approvals";
+import { sendCeiling, startOfToday } from "@/lib/ui/today";
 import { bulkDecideDemos, bulkDecideMessages, bulkPublishDemos } from "./actions";
 import { BulkForm } from "./bulk-form";
+import { RowBody } from "./row";
+import { SendList, TermsList } from "./row-actions";
 
-const LIMIT = 50;
+const LEAD_REF = "business_name,category,city";
+/** Lo mismo que acepta una tanda en `actions.ts`. */
+const SHOWN = 50;
 
-function Section({ title, hint, count, children }: { title: string; hint: string; count: number; children: React.ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <div>
-        <h2 className="text-xl font-semibold">
-          {title} <span className="chip">{count}</span>
-        </h2>
-        <p className="text-sm text-muted-foreground">{hint}</p>
-      </div>
-      {children}
-    </section>
-  );
-}
+/** Componente de servidor: se arma una vez por pedido, así que "ahora" es la hora del pedido. */
+const requestTime = () => Date.now();
 
-/** Vigente: no consumida ni vencida. */
-function isLive(a: { consumed_at: string | null; expires_at: string }): boolean {
-  return !a.consumed_at && new Date(a.expires_at).getTime() > Date.now();
-}
+const HINT: Record<ApprovalTab, string> = {
+  demos: "Abrí cada demo antes de firmarla. Firmada queda lista para publicar; rechazada vuelve a borrador.",
+  publicar: "Publicar activa la demo. El link para el negocio se arma recién al mandar el mensaje.",
+  mensajes: "Leé el texto entero antes de firmar. Si después se edita, la firma deja de valer.",
+  mandar: "Se mandan de a uno: queda como enviado y se abre WhatsApp o el mail con el texto y un link nuevo.",
+  condiciones: "Sin las condiciones firmadas, la propuesta no puede pasar a En curso.",
+  revisar: "Las preparó el piloto automático. Hay que leer y corregir el texto de cada una y marcarlo como revisado.",
+};
 
-export default async function AprobacionesPage() {
+const EMPTY: Record<ApprovalTab, string> = {
+  demos: "No hay demos esperando tu firma",
+  publicar: "No hay demos firmadas para publicar",
+  mensajes: "No hay mensajes esperando tu firma",
+  mandar: "No hay mensajes firmados para mandar",
+  condiciones: "No hay condiciones esperando tu firma",
+  revisar: "No hay demos con el texto por revisar",
+};
+
+export default async function AprobacionesPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { supabase } = await requireAdmin();
+  const asked = parseApprovalTab((await searchParams).tab);
+  const now = requestTime();
 
-  const [drafts, pending, approved, messages] = await Promise.all([
-    supabase.from("demos").select("id,content,leads(business_name)").eq("status", "draft").order("created_at").limit(100),
-    supabase.from("demos").select("id,content,leads(business_name)").eq("status", "pending_approval").order("created_at").limit(LIMIT),
-    supabase.from("demos").select("id,content,leads(business_name)").eq("status", "approved").order("created_at").limit(LIMIT),
+  const [demos, approvals, messages, settings, sentToday] = await Promise.all([
+    supabase
+      .from("demos")
+      .select(`id,status,lead_id,custom_page,template,design_spec,content,created_at,updated_at,leads(${LEAD_REF})`)
+      .in("status", ["draft", "pending_approval", "approved"])
+      .order("created_at")
+      .limit(300),
+    supabase
+      .from("approvals")
+      .select("kind,status,demo_id,message_id,project_id,lead_id,expires_at,requested_at,decided_at")
+      .is("consumed_at", null)
+      .in("status", ["pending", "approved"])
+      .limit(500),
     supabase
       .from("messages")
-      .select("id,body,conversations(channel,lead_id,leads(business_name)),approvals(status,expires_at,consumed_at)")
+      .select(`id,body,followup_number,created_at,conversations(channel,lead_id,leads(${LEAD_REF}))`)
       .eq("direction", "outbound")
       .eq("status", "pending_approval")
       .order("created_at")
-      .limit(LIMIT),
+      .limit(200),
+    supabase.from("app_settings").select("outreach_paused").maybeSingle(),
+    supabase.from("messages").select("id", { count: "exact", head: true }).eq("direction", "outbound").eq("status", "sent").gte("sent_at", startOfToday(now)),
   ]);
 
-  const failed = [drafts, pending, approved, messages].some((r) => r.error);
-  const toReview = (drafts.data ?? []).filter((d) => !parseDemoContent(d.content).reviewed);
+  const live = approvals.data ?? [];
+  const termsIds = live.filter((a) => a.kind === "accept_terms" && a.status === "pending" && a.project_id).map((a) => a.project_id!);
+  const leadIds = [
+    ...new Set([...(messages.data ?? []).map((m) => m.conversations?.lead_id), ...live.filter((a) => a.kind === "accept_terms").map((a) => a.lead_id)]),
+  ].filter((v): v is string => !!v);
 
-  // El envío sale desde la demo publicada del mismo prospecto.
-  const leadIds = [...new Set((messages.data ?? []).map((m) => m.conversations?.lead_id).filter((v): v is string => !!v))];
-  const { data: published } = leadIds.length
-    ? await supabase.from("demos").select("id,lead_id").eq("status", "published").in("lead_id", leadIds)
-    : { data: [] };
-  const demoByLead = new Map((published ?? []).map((d) => [d.lead_id, d.id]));
+  const msgLeads = [...new Set((messages.data ?? []).map((m) => m.conversations?.lead_id))].filter((v): v is string => !!v);
+  const [published, projects, inbound] = await Promise.all([
+    leadIds.length ? supabase.from("demos").select("id,lead_id,custom_page").eq("status", "published").in("lead_id", leadIds) : null,
+    termsIds.length ? supabase.from("projects").select(`id,name,price_amount,currency,lead_id,leads(${LEAD_REF})`).in("id", termsIds) : null,
+    // Solo para nombrar "Respuesta" al mensaje que contesta: si falla, el mensaje se nombra como primero.
+    msgLeads.length
+      ? supabase.from("messages").select("created_at,sent_at,conversations!inner(lead_id)").eq("direction", "inbound").in("conversations.lead_id", msgLeads).limit(1000)
+      : null,
+  ]);
 
-  const rows = (messages.data ?? []).flatMap((m) => {
-    const lead = m.conversations?.lead_id;
-    const demoId = lead ? demoByLead.get(lead) : undefined;
-    if (!demoId) return [];
-    const live = (m.approvals ?? []).find(isLive);
-    return [{ m, demoId, state: live?.status === "approved" ? ("approved" as const) : live?.status === "pending" ? ("pending" as const) : ("none" as const) }];
-  });
-  const msgPending = rows.filter((r) => r.state === "pending");
-  const msgReady = rows.filter((r) => r.state === "approved");
+  const failed = [demos, approvals, messages, settings, published, projects].some((r) => r?.error);
+  // Sin poder leer el ajuste, se trata como pausado: nunca se ofrece mandar a ciegas.
+  const paused = settings.error ? true : (settings.data?.outreach_paused ?? true);
+
+  const tabs = buildApprovalTabs(
+    {
+      demos: demos.data ?? [],
+      approvals: live,
+      messages: messages.data ?? [],
+      published: published?.data ?? [],
+      projects: projects?.data ?? [],
+      inbound: (inbound?.data ?? []).map((m) => ({ leadId: m.conversations.lead_id, at: m.sent_at ?? m.created_at })),
+    },
+    now,
+    !!approvals.error,
+  );
+  const tab = asked ?? defaultApprovalTab(tabs);
+  const rows = tabs[tab].slice(0, SHOWN);
+  const decisions = tabs.demos.length + tabs.publicar.length + tabs.mensajes.length + tabs.mandar.length + tabs.condiciones.length;
+  const nothing = decisions + tabs.revisar.length === 0;
+  const empty = <EmptyState title={EMPTY[tab]} detail="Las demás pestañas pueden tener algo." />;
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-4xl font-semibold tracking-tight">Aprobaciones</h1>
-      <p className="text-sm text-muted-foreground">
-        Nada sale sin que lo apruebes acá. La base de datos vuelve a verificar cada aprobación al publicar o enviar.
-      </p>
+    <>
+      <PageHeader
+        title="Aprobaciones"
+        subtitle={
+          <p>
+            <strong className="font-semibold text-ink">
+              {decisionsSummary(tabs)}
+            </strong>{" "}
+            Nada sale sin tu firma, y la base la vuelve a verificar al publicar o mandar.
+          </p>
+        }
+      >
+        {paused && (
+          <Link
+            href="/ajustes"
+            className="inline-flex min-h-8 items-center text-[13px] font-semibold text-urgent underline underline-offset-3 max-md:min-h-11"
+          >
+            Envíos pausados
+          </Link>
+        )}
+      </PageHeader>
 
       {failed && (
-        <p role="alert" className="text-sm text-destructive">
-          No se pudo cargar parte de la bandeja. Recargá la página.
+        <p role="alert" className="mb-4 rounded-control border border-danger-line bg-danger-bg px-4 py-3 text-sm font-semibold text-danger">
+          No se pudo cargar parte de la bandeja. Lo que ves puede estar incompleto: recargá la página.
         </p>
       )}
 
-      <Section
-        title="Demos para revisar"
-        hint="Las preparó el piloto automático. Hay que leer y corregir el texto una por una, y marcarlas como revisadas."
-        count={toReview.length}
-      >
-        {toReview.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No hay demos esperando revisión.</p>
-        ) : (
-          <ul className="space-y-1 text-sm">
-            {toReview.slice(0, LIMIT).map((d) => (
-              <li key={d.id}>
-                <Link href={`/demos/${d.id}`} className="hover:underline">
-                  {d.leads?.business_name ?? "—"}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      <Section title="Demos para aprobar" hint="Ya revisadas. Al aprobar quedan listas para publicar." count={pending.data?.length ?? 0}>
-        {!pending.data?.length ? (
-          <p className="text-sm text-muted-foreground">No hay demos pendientes de aprobación.</p>
-        ) : (
-          <BulkForm
-            action={bulkDecideDemos}
-            legend="Demos pendientes de aprobación"
-            buttons={[
-              { value: "approve", label: "Aprobar" },
-              { value: "reject", label: "Rechazar", variant: "outline" },
-            ]}
-            items={pending.data.map((d) => {
-              const c = parseDemoContent(d.content);
-              return {
-                id: d.id,
-                title: d.leads?.business_name ?? "—",
-                children: (
-                  <span className="block text-sm text-muted-foreground">
-                    {c.tagline}{" "}
-                    <Link href={`/demos/${d.id}`} className="underline">
-                      ver demo
-                    </Link>
-                  </span>
-                ),
-              };
-            })}
+      {nothing && !failed ? (
+        <EmptyState
+          title="Nada espera tu decisión"
+          detail="Cuando una demo, un mensaje o unas condiciones necesiten tu firma, aparecen acá."
+        >
+          <Link href="/" className={buttonVariants({ variant: "default" })}>
+            Ir a Hoy
+          </Link>
+          <Link href="/demos" className={buttonVariants({ variant: "outline" })}>
+            Ver demos
+          </Link>
+        </EmptyState>
+      ) : (
+        <>
+          <Tabs
+            label="Tipo de aprobación"
+            scroll={false}
+            current={tab}
+            items={APPROVAL_TABS.map((t) => ({ key: t.key, label: t.label, href: approvalTabHref(t.key), count: tabs[t.key].length }))}
           />
-        )}
-      </Section>
+          {tab === "mandar" ? (
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+              <p className="max-w-[80ch] text-sm text-ink-2">{HINT[tab]}</p>
+              {!sentToday.error && <SendCeiling c={sendCeiling(sentToday.count ?? 0)} className="md:justify-items-end md:text-right" />}
+            </div>
+          ) : (
+            <p className="mb-3 max-w-[80ch] text-sm text-ink-2">{HINT[tab]}</p>
+          )}
 
-      <Section title="Demos para publicar" hint="Aprobadas. Publicar genera el link; el mensaje arma uno nuevo al enviarse." count={approved.data?.length ?? 0}>
-        {!approved.data?.length ? (
-          <p className="text-sm text-muted-foreground">No hay demos aprobadas esperando publicación.</p>
-        ) : (
-          <BulkForm
-            action={bulkPublishDemos}
-            legend="Demos aprobadas"
-            buttons={[{ value: "publish", label: "Publicar" }]}
-            items={approved.data.map((d) => ({ id: d.id, title: d.leads?.business_name ?? "—" }))}
-          />
-        )}
-      </Section>
+          {tab === "mandar" && paused && rows.length > 0 && (
+            <p className="mb-3 rounded-control border border-line bg-sunk px-4 py-3 text-sm">
+              <strong className="font-semibold">Los envíos están pausados.</strong> Reanudalos en{" "}
+              <Link href="/ajustes" className="font-semibold text-toldo underline underline-offset-3">
+                Ajustes
+              </Link>{" "}
+              para poder mandar.
+            </p>
+          )}
 
-      <Section title="Mensajes para aprobar" hint="Leé el texto completo antes de aprobar. Si lo editás después, la aprobación deja de valer." count={msgPending.length}>
-        {!msgPending.length ? (
-          <p className="text-sm text-muted-foreground">No hay mensajes pendientes de aprobación.</p>
-        ) : (
-          <BulkForm
-            action={bulkDecideMessages}
-            legend="Mensajes pendientes de aprobación"
-            buttons={[
-              { value: "approve", label: "Aprobar" },
-              { value: "reject", label: "Rechazar", variant: "outline" },
-            ]}
-            items={msgPending.map(({ m, demoId }) => ({
-              id: `${demoId}:${m.id}`,
-              title: `${m.conversations?.leads?.business_name ?? "—"} · ${m.conversations?.channel ?? ""}`,
-              children: <span className="block whitespace-pre-wrap text-sm text-muted-foreground">{m.body}</span>,
-            }))}
-          />
-        )}
-      </Section>
+          {tab === "demos" || tab === "mensajes" ? (
+            <BulkForm
+              key={tab}
+              action={tab === "demos" ? bulkDecideDemos : bulkDecideMessages}
+              legend={tab === "demos" ? "Demos esperando tu firma" : "Mensajes esperando tu firma"}
+              noun={tab === "demos" ? ["demo", "demos", "f"] : ["mensaje", "mensajes", "m"]}
+              buttons={
+                tab === "demos"
+                  ? [
+                      { value: "approve", label: "Firmar", variant: "firma", done: ["firmada", "firmadas"] },
+                      { value: "reject", label: "Rechazar", variant: "outline", done: ["rechazada: volvió a borrador", "rechazadas: volvieron a borrador"] },
+                    ]
+                  : [
+                      { value: "approve", label: "Firmar", variant: "firma", done: ["firmado", "firmados"] },
+                      { value: "reject", label: "Rechazar", variant: "outline", done: ["rechazado: volvió a borrador", "rechazados: volvieron a borrador"] },
+                    ]
+              }
+              rows={rows.map((r) => ({ id: r.id, label: r.name, children: <RowBody row={r} /> }))}
+              empty={empty}
+            />
+          ) : tab === "publicar" ? (
+            <BulkForm
+              key={tab}
+              action={bulkPublishDemos}
+              legend="Demos firmadas para publicar"
+              noun={["demo", "demos", "f"]}
+              buttons={[{ value: "publish", label: "Publicar", variant: "firma", done: ["publicada", "publicadas"] }]}
+              rows={rows.map((r) => ({ id: r.id, label: r.name, children: <RowBody row={r} /> }))}
+              empty={empty}
+            />
+          ) : tab === "mandar" ? (
+            <SendList rows={rows} paused={paused} empty={empty} />
+          ) : tab === "condiciones" ? (
+            <TermsList rows={rows} empty={empty} />
+          ) : rows.length === 0 ? (
+            empty
+          ) : (
+            <ul className="divide-y divide-line overflow-hidden rounded-frame border border-line bg-surface">
+              {rows.map((r) => (
+                <li key={r.id} className="pl-4">
+                  <RowBody row={r} />
+                </li>
+              ))}
+            </ul>
+          )}
 
-      <Section title="Mensajes aprobados para enviar" hint="Un toque por mensaje: se marca como enviado y se abre WhatsApp o el mail con el texto listo." count={msgReady.length}>
-        {!msgReady.length ? (
-          <p className="text-sm text-muted-foreground">No hay mensajes aprobados esperando envío.</p>
-        ) : (
-          <ul className="space-y-2">
-            {msgReady.map(({ m, demoId }) => (
-              <li key={m.id} className="panel space-y-2 p-3">
-                <p className="font-medium">
-                  {m.conversations?.leads?.business_name ?? "—"} · {m.conversations?.channel}
-                </p>
-                <p className="whitespace-pre-wrap text-sm text-muted-foreground">{m.body}</p>
-                <SendButton action={sendMessage.bind(null, demoId, m.id)} label="Enviar" />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-    </div>
+          {tabs[tab].length > SHOWN && (
+            <p className="mt-3 text-[13px] text-ink-2">
+              Se muestran las {SHOWN} que vencen antes de {tabs[tab].length}. Al decidirlas aparecen las demás.
+            </p>
+          )}
+        </>
+      )}
+    </>
   );
 }

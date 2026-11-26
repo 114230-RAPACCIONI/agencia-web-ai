@@ -2,35 +2,32 @@ import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
+/**
+ * `firma` es la próxima acción de la pantalla: una sola por pantalla y por estado.
+ * En celular todos los tamaños llegan a 44 px de alto.
+ */
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-control border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-[background-color,transform,box-shadow,border-color] duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/35 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-control border font-semibold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out outline-none select-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ink active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground shadow-[0_10px_20px_-12px_rgba(40,35,42,0.8)] hover:bg-primary/85 hover:-translate-y-px",
+        firma: "border-action-edge bg-action font-bold text-ink hover:bg-action-hover",
+        default: "border-ink bg-ink text-white hover:border-[#2a3a31] hover:bg-[#2a3a31]",
         outline:
-          "border-[var(--glass-edge)] bg-white/55 text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] hover:bg-white/80 aria-expanded:bg-white/80 dark:bg-white/10 dark:hover:bg-white/15",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+          "border-line-strong bg-surface text-ink hover:border-ink-3 hover:bg-sunk aria-expanded:bg-sunk",
+        secondary: "border-transparent bg-sunk text-ink hover:bg-[#e8ece6] aria-expanded:bg-[#e8ece6]",
         ghost:
-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+          "border-transparent bg-transparent text-ink-2 hover:bg-ink/5 hover:text-ink aria-expanded:bg-ink/5 aria-expanded:text-ink",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
-        link: "text-copper-ink underline-offset-4 hover:underline",
+          "border-danger-line bg-surface text-danger hover:border-danger hover:bg-danger-bg focus-visible:outline-danger",
+        link: "h-auto! min-h-6 border-transparent bg-transparent px-0! max-md:min-h-11 font-semibold text-toldo underline decoration-1 underline-offset-3 hover:text-ink",
       },
       size: {
-        default:
-          "h-10 gap-1.5 px-4 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
-        lg: "h-10 gap-1.5 px-4 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        icon: "size-8",
-        "icon-xs":
-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm":
-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
-        "icon-lg": "size-9",
+        default: "h-9 px-3.5 text-sm max-md:h-11 max-md:px-4",
+        sm: "h-[30px] gap-1.5 px-2.5 text-[13px] max-md:h-11 max-md:px-3.5 [&_svg:not([class*='size-'])]:size-3.5",
+        lg: "h-11 px-5 text-[15px]",
+        icon: "size-9 max-md:size-11",
+        "icon-sm": "size-[30px] max-md:size-11 [&_svg:not([class*='size-'])]:size-3.5",
       },
     },
     defaultVariants: {

@@ -1,85 +1,164 @@
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { BulkState } from "./actions";
 
-export type BulkItem = { id: string; title: string; children?: ReactNode };
+export type BulkRow = { id: string; label: string; children: ReactNode };
 
-type Props = {
+/** `done`: cómo quedan, en singular y plural ("firmada", "firmadas"). */
+type BulkButton = { value: string; label: string; variant: "firma" | "default" | "outline"; done: readonly [string, string] };
+
+/**
+ * Filas con casilla y una barra fija abajo para decidir varias a la vez. Nada viene marcado.
+ * Toda la fila marca y desmarca, menos sus links y botones.
+ */
+export function BulkForm({
+  action,
+  rows,
+  buttons,
+  legend,
+  noun,
+  empty,
+}: {
   action: (prev: BulkState, form: FormData) => Promise<BulkState>;
-  items: BulkItem[];
-  /** Botones de envío: `value` llega como `decision`. */
-  buttons: { value: string; label: string; variant?: "default" | "outline" }[];
+  rows: readonly BulkRow[];
+  /** `value` llega como `decision`. */
+  buttons: readonly BulkButton[];
   legend: string;
-};
-
-/** Lista con casillas para decidir varios ítems a la vez. Nada viene marcado de antemano. */
-export function BulkForm({ action, items, buttons, legend }: Props) {
-  const [state, formAction, pending] = useActionState(action, null);
+  /** Singular, plural y género de lo que se elige: ["demo", "demos", "f"]. */
+  noun: readonly [string, string, "f" | "m"];
+  /** Sin filas. El formulario sigue montado para que el resultado de la última tanda quede a la vista. */
+  empty: ReactNode;
+}) {
   const [checked, setChecked] = useState<ReadonlySet<string>>(new Set());
-  // Los ítems procesados desaparecen de la lista: solo cuentan los que siguen visibles.
-  const count = items.filter((i) => checked.has(i.id)).length;
-  const allOn = items.length > 0 && count === items.length;
+  // React vacía el formulario después de la acción: la elección se limpia con él.
+  const [state, formAction, pending] = useActionState(async (prev: BulkState, form: FormData) => {
+    const r = await action(prev, form);
+    setChecked(new Set());
+    return r;
+  }, null);
+  const [last, setLast] = useState<BulkButton | null>(null);
+  const all = useRef<HTMLInputElement>(null);
+  // Lo procesado desaparece de la lista: solo cuentan las filas que siguen.
+  const count = rows.filter((r) => checked.has(r.id)).length;
+  const allOn = rows.length > 0 && count === rows.length;
+
+  useEffect(() => {
+    if (all.current) all.current.indeterminate = count > 0 && !allOn;
+  }, [count, allOn]);
 
   function toggle(id: string) {
-    const next = new Set(checked);
-    if (!next.delete(id)) next.add(id);
-    setChecked(next);
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   }
 
+  const n = (k: number) => `${k} ${k === 1 ? noun[0] : noun[1]}`;
+  const f = noun[2] === "f";
+
   return (
-    <form action={formAction} className="space-y-3">
-      <fieldset className="space-y-2">
+    <form action={formAction}>
+      {rows.length === 0 ? (
+        empty
+      ) : (
+        <>
+      <fieldset className="overflow-hidden rounded-frame border border-line bg-surface">
         <legend className="sr-only">{legend}</legend>
-        {items.map((it) => (
-          <label key={it.id} className="panel flex cursor-pointer gap-3 p-3">
+        <div className="flex min-h-11 items-center gap-1 border-b border-line bg-sunk pr-4 text-[13px] text-ink-2">
+          <label className="grid min-h-11 w-12 cursor-pointer place-items-center self-stretch">
             <input
+              ref={all}
               type="checkbox"
-              name="id"
-              value={it.id}
-              checked={checked.has(it.id)}
-              onChange={() => toggle(it.id)}
-              className="mt-1 size-4 shrink-0"
+              checked={allOn}
+              onChange={() => setChecked(allOn ? new Set() : new Set(rows.map((r) => r.id)))}
+              className="size-[18px] cursor-pointer accent-ink"
             />
-            <span className="min-w-0 flex-1 space-y-1">
-              <span className="block font-medium">{it.title}</span>
-              {it.children}
-            </span>
+            <span className="sr-only">{f ? "Elegir todas" : "Elegir todos"}</span>
           </label>
-        ))}
+          <span className="tabular-nums">{n(rows.length)}</span>
+        </div>
+        <ul className="divide-y divide-line">
+          {rows.map((r) => {
+            const on = checked.has(r.id);
+            return (
+              <li
+                key={r.id}
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest("a,button,input,label")) return;
+                  toggle(r.id);
+                }}
+                className={cn("grid cursor-pointer grid-cols-[48px_minmax(0,1fr)]", on && "bg-[#f4f6f2] shadow-[inset_3px_0_0_var(--color-ink)]")}
+              >
+                <label className="grid cursor-pointer place-items-start justify-center pt-4">
+                  <input
+                    type="checkbox"
+                    name="id"
+                    value={r.id}
+                    checked={on}
+                    onChange={() => toggle(r.id)}
+                    className="size-[18px] cursor-pointer accent-ink"
+                  />
+                  <span className="sr-only">Elegir {r.label}</span>
+                </label>
+                {r.children}
+              </li>
+            );
+          })}
+        </ul>
       </fieldset>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setChecked(allOn ? new Set() : new Set(items.map((i) => i.id)))}
-        >
-          {allOn ? "Desmarcar todo" : "Marcar todo"}
-        </Button>
+
+      <div
+        className={cn(
+          "sticky bottom-0 z-10 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-frame border px-4 py-2.5 transition-colors duration-150 max-md:-mx-4 max-md:rounded-none max-md:border-x-0 max-md:pb-[max(10px,env(safe-area-inset-bottom))]",
+          count ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-2",
+        )}
+      >
+        <p className="mr-auto text-sm font-semibold tabular-nums" aria-live="polite">
+          {count ? `${n(count)} ${f ? "elegida" : "elegido"}${count === 1 ? "" : "s"}` : `Elegí ${f ? "una" : "uno"} o más ${noun[1]}`}
+        </p>
+        {count > 0 && (
+          <Button type="button" variant="ghost" onClick={() => setChecked(new Set())} className="text-white/80 hover:bg-white/10 hover:text-white">
+            Desmarcar
+          </Button>
+        )}
         {buttons.map((b) => (
           <Button
             key={b.value}
             type="submit"
             name="decision"
             value={b.value}
-            variant={b.variant ?? "default"}
+            variant={b.variant}
             disabled={pending || count === 0}
+            onClick={() => setLast(b)}
           >
-            {pending ? "Procesando…" : `${b.label} (${count})`}
+            {pending && last?.value === b.value ? "Un momento…" : count ? `${b.label} ${count}` : b.label}
           </Button>
         ))}
       </div>
-      {state?.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
+        </>
       )}
-      {state && !state.error && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Listo: {state.done ?? 0} procesados{state.failed ? `, ${state.failed} no se pudieron (revisalos uno por uno)` : ""}.
-        </p>
-      )}
+
+      <div aria-live="polite" className="mt-2 empty:hidden">
+        {state?.error && (
+          <p role="alert" className="text-sm font-semibold text-danger">
+            {state.error}
+          </p>
+        )}
+        {state && !state.error && (
+          <p className="text-sm font-semibold">
+            {state.done ? `Listo: ${n(state.done)} ${last ? last.done[state.done === 1 ? 0 : 1] : ""}.` : `No se procesó ${f ? "ninguna" : "ninguno"}.`}
+            {state.failed ? (
+              <span className="font-normal text-danger">
+                {` ${n(state.failed)} no se ${state.failed === 1 ? "pudo" : "pudieron"}: ${f ? "abrilas una por una" : "abrilos uno por uno"} para ver por qué.`}
+              </span>
+            ) : null}
+          </p>
+        )}
+      </div>
     </form>
   );
 }

@@ -1,4 +1,5 @@
 /** Alta de leads: normaliza y valida lo que carga el admin (formulario o CSV). Todo es dato no confiable. */
+import { classifyWebsite } from "./website";
 
 export type LeadInput = {
   business_name: string;
@@ -49,6 +50,8 @@ export function toLeadInput(raw: Record<string, unknown>): { lead: LeadInput } |
   const rawSite = clean(raw.website_url, 300);
   const site = parseWebsite(rawSite);
   if (rawSite && !site) return { error: `Web inválida: ${rawSite}` };
+  // Un Instagram o un linktree se guarda como enlace, pero no es página propia: sin dominio (único) y sin web.
+  const own = !!site && classifyWebsite(site.url) === "own";
 
   return {
     lead: {
@@ -60,8 +63,8 @@ export function toLeadInput(raw: Record<string, unknown>): { lead: LeadInput } |
       phone,
       email,
       website_url: site?.url ?? null,
-      domain: site?.domain ?? null,
-      has_website: !!site,
+      domain: own && site ? site.domain : null,
+      has_website: own,
     },
   };
 }

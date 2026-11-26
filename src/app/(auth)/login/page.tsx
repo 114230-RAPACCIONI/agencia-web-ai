@@ -1,7 +1,9 @@
 import { Suspense } from "react";
-import { BrandMark } from "@/components/dashboard/sidebar";
-import { Button } from "@/components/ui/button";
+import { Brand } from "@/components/dashboard/brand";
+import { FormField } from "@/components/dashboard/form-field";
+import { panelFont } from "@/components/dashboard/font";
 import { login } from "./actions";
+import { SubmitButton } from "./submit-button";
 
 const errors: Record<string, string> = {
   invalid: "Email o contraseña incorrectos.",
@@ -14,9 +16,16 @@ export default function LoginPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense>
-      <LoginForm searchParams={searchParams} />
-    </Suspense>
+    <main className={`${panelFont.variable} trm grid min-h-screen place-items-center px-4 py-10`}>
+      <div className="w-full max-w-[380px] overflow-hidden rounded-frame border border-line bg-surface">
+        <div className="flex h-14 items-center bg-toldo px-6 text-white">
+          <Brand />
+        </div>
+        <Suspense>
+          <LoginForm searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </main>
   );
 }
 
@@ -26,45 +35,22 @@ async function LoginForm({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { error } = await searchParams;
+  const message = error ? (errors[error] ?? errors.invalid) : null;
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
-      <form
-        action={login}
-        className="panel w-full max-w-sm space-y-5 p-8"
-      >
-        <div className="flex items-center gap-3">
-          <BrandMark />
-          <h1 className="text-xl font-semibold tracking-tight">Agencia Web AI</h1>
-        </div>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {errors[error] ?? errors.invalid}
-          </p>
-        )}
-        <label className="block space-y-1 text-sm">
-          <span>Email</span>
-          <input
-            name="email"
-            type="email"
-            autoComplete="username"
-            required
-            className="field"
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>Contraseña</span>
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            className="field"
-          />
-        </label>
-        <Button type="submit" className="w-full">
-          Entrar
-        </Button>
-      </form>
-    </main>
+    <form action={login} className="grid gap-4 px-6 pt-5 pb-6">
+      <h1 className="text-xl font-bold tracking-[-0.01em]">Entrar al panel</h1>
+      {message && (
+        <p id="login-error" role="alert" className="rounded-control border border-danger-line bg-danger-bg px-3 py-2 text-sm font-semibold text-danger">
+          {message}
+        </p>
+      )}
+      <FormField id="email" label="Email">
+        <input name="email" type="email" autoComplete="username" required className="field" aria-errormessage={message ? "login-error" : undefined} />
+      </FormField>
+      <FormField id="password" label="Contraseña">
+        <input name="password" type="password" autoComplete="current-password" required className="field" />
+      </FormField>
+      <SubmitButton />
+    </form>
   );
 }

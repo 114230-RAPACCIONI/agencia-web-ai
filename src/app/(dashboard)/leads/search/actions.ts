@@ -16,7 +16,11 @@ const UNIQUE_VIOLATION = "23505";
 
 export async function searchLeads(_prev: SearchState, form: FormData): Promise<SearchState> {
   const { supabase } = await requireAdmin();
-  const found = await searchOsm(String(form.get("category") ?? ""), String(form.get("city") ?? ""));
+  const found = await searchOsm(
+    String(form.get("category") ?? ""),
+    String(form.get("city") ?? ""),
+    String(form.get("province") ?? "") || null,
+  );
   if (!Array.isArray(found)) return { error: found.error };
   const onlyNoWeb = form.get("sin_web") === "on";
   const list = found.filter((c) => !onlyNoWeb || !c.has_website);

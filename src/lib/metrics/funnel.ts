@@ -92,7 +92,7 @@ export function parseFunnelRows(raw: unknown): FunnelRow[] {
 }
 
 export function formatRate(rate: number | null): string {
-  return rate === null ? "—" : `${(rate * 100).toFixed(rate < 0.1 ? 1 : 0)} %`;
+  return rate === null ? "—" : `${(rate * 100).toFixed(rate < 0.1 ? 1 : 0).replace(".", ",")} %`;
 }
 
 /** Inicio de la ventana en ISO; undefined = sin límite. */

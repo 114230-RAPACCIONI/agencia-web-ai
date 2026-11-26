@@ -1,12 +1,9 @@
 /**
- * Paso «preparar» del piloto automático: para leads nuevos con buen puntaje crea la demo en borrador
- * con texto de IA. No la revisa, no pide publicación ni escribe mensajes: eso lo decide el admin
- * (el trigger de la base exige revisión y aprobación humanas). Corre con service_role (cron).
+ * Paso «preparar» del piloto automático: a los leads nuevos con mejor puntaje les abre una demo a medida
+ * en borrador, pendiente de diseño. No gasta IA ni elige plantilla: la página se diseña después, una por
+ * lead, en una sesión con el admin. No pide publicación ni escribe mensajes. Corre con service_role (cron).
  */
-import { AiError } from "@/lib/ai/claude";
-import { BudgetError } from "@/lib/ai/budget";
-import { generateDemoCopy, type CopyResult, type LeadFacts } from "@/lib/ai/demo-copy";
-import { initialContent, templateForCategory } from "@/lib/demos/templates";
+import { initialContent } from "@/lib/demos/templates";
 import { contactHash } from "@/lib/outreach/message";
 import type { Db } from "@/lib/supabase/db";
 
@@ -20,11 +17,17 @@ export type PrepareResult = {
   error?: string;
 };
 
-type Copy = (db: Db, lead: LeadFacts, sampleServices: string[]) => Promise<CopyResult>;
+type LeadRow = {
+  id: string;
+  business_name: string;
+  category: string | null;
+  city: string | null;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+};
 
-type LeadRow = LeadFacts & { email: string | null };
-
-/** Contacto en la lista de bajas: no se gasta IA en él. Sin pepper no se puede verificar y se sigue (el envío lo vuelve a chequear). */
+/** Contacto en la lista de bajas: no se le arma demo. Sin pepper no se puede verificar y se sigue (el envío lo vuelve a chequear). */
 async function isSuppressed(db: Db, lead: LeadRow): Promise<boolean> {
   const pepper = process.env.SUPPRESSION_PEPPER;
   if (!pepper) return false;
@@ -38,14 +41,14 @@ async function isSuppressed(db: Db, lead: LeadRow): Promise<boolean> {
   return false;
 }
 
-export async function prepare(db: Db, campaign: PrepareCampaign, copy: Copy = generateDemoCopy): Promise<PrepareResult> {
+export async function prepare(db: Db, campaign: PrepareCampaign): Promise<PrepareResult> {
   const out: PrepareResult = { status: "ok", prepared: 0, failed: 0, costUsd: 0 };
   const limit = campaign.daily_prepare;
 
-  // Se traen más candidatos que el tope porque algunos ya tienen demo o no tienen plantilla.
+  // Se traen más candidatos que el tope porque algunos ya tienen demo o están en la lista de bajas.
   const { data: leads, error } = await db
     .from("leads")
-    .select("id,business_name,category,city,region,address,phone,email")
+    .select("id,business_name,category,city,address,phone,email")
     .eq("campaign_id", campaign.id)
     .eq("status", "new")
     .gte("score", campaign.min_score)
@@ -60,24 +63,12 @@ export async function prepare(db: Db, campaign: PrepareCampaign, copy: Copy = ge
 
   for (const lead of leads) {
     if (out.prepared >= limit) break;
-    const template = templateForCategory(lead.category);
-    if (hasDemo.has(lead.id) || !template) continue;
-
+    if (hasDemo.has(lead.id)) continue;
     try {
       if (await isSuppressed(db, lead)) continue;
-      // El texto se genera antes de crear la demo: si la IA falla no queda una demo vacía.
-      const result = await copy(db, lead, template.sampleServices);
-      out.costUsd += result.costUsd;
-      const content = { ...initialContent(lead, template), ...result.patch, reviewed: false };
       const { data: demo, error: insertErr } = await db
         .from("demos")
-        .insert({
-          lead_id: lead.id,
-          lane: "template",
-          template: template.id,
-          content,
-          ai_draft: result.simulated ? null : result.patch,
-        })
+        .insert({ lead_id: lead.id, lane: "custom", template: null, content: initialContent(lead, null) })
         .select("id")
         .single();
       if (insertErr || !demo) {
@@ -89,13 +80,12 @@ export async function prepare(db: Db, campaign: PrepareCampaign, copy: Copy = ge
         action: "demo.prepared_auto",
         entity_type: "demo",
         entity_id: demo.id,
-        metadata: { lead_id: lead.id, campaign_id: campaign.id, template: template.id, simulated: result.simulated },
+        metadata: { lead_id: lead.id, campaign_id: campaign.id, lane: "custom" },
       });
       out.prepared++;
     } catch (e) {
-      if (e instanceof BudgetError) return { ...out, status: "stopped", error: e.message };
       out.failed++;
-      if (!(e instanceof AiError)) out.error = e instanceof Error ? e.message.slice(0, 200) : "Error inesperado.";
+      out.error = e instanceof Error ? e.message.slice(0, 200) : "Error inesperado.";
     }
   }
   if (out.failed) out.status = "partial";

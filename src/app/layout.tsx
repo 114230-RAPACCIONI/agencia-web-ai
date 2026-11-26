@@ -15,9 +15,19 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+function appUrl(): URL | undefined {
+  try {
+    return process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// La imagen de vista previa de /d/[token] se resuelve contra la base del layout raíz, no la de la página.
 export const metadata: Metadata = {
-  title: "Agencia Web AI",
-  description: "Panel administrativo de la agencia",
+  metadataBase: appUrl(),
+  title: "TRM Estudio",
+  description: "Panel de TRM Estudio",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

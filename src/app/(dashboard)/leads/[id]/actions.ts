@@ -9,6 +9,9 @@ import { parseReply } from "@/lib/leads/reply";
 import { profileWebsite } from "@/lib/leads/profile";
 import { observationsFromProfile } from "@/lib/leads/observations";
 import { computeScore, webSignalsFrom } from "@/lib/leads/score";
+import { auditSite } from "@/lib/leads/site-audit";
+import { fetchOldSiteScores, saveSiteAudit } from "@/lib/leads/site-audit-store";
+import { classifyWebsite } from "@/lib/leads/website";
 import { contactHash } from "@/lib/outreach/message";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -46,7 +49,12 @@ export async function updateLead(leadId: string, _prev: LeadActionState, form: F
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const score = computeScore({ ...parsed.lead, web: webSignalsFrom(research?.data as WebProfile | undefined) });
+  const old = await fetchOldSiteScores(supabase, [leadId]);
+  const score = computeScore({
+    ...parsed.lead,
+    web: webSignalsFrom(research?.data as WebProfile | undefined),
+    old_site_score: old.get(leadId) ?? null,
+  });
   const { error } = await supabase.from("leads").update({ ...parsed.lead, score }).eq("id", leadId);
   if (error?.code === "23505") return { error: "Ya existe otro prospecto con esa web." };
   if (error) return { error: "No se pudo guardar." };
@@ -185,7 +193,7 @@ export async function analyzeWebsite(leadId: string) {
     .select("id,category,city,address,phone,email,has_website,website_url")
     .eq("id", leadId)
     .maybeSingle();
-  if (!lead?.website_url) return;
+  if (!lead?.website_url || classifyWebsite(lead.website_url) !== "own") return;
   const profile = await profileWebsite(lead.website_url);
   const { error } = await supabase.from("lead_research").insert({
     lead_id: leadId,
@@ -196,7 +204,8 @@ export async function analyzeWebsite(leadId: string) {
   // Doble escritura: el perfil completo queda en lead_research.data y cada señal en su fila.
   const rows = observationsFromProfile(leadId, profile);
   const obs = rows.length ? await supabase.from("observations").insert(rows) : null;
-  const score = computeScore({ ...lead, web: webSignalsFrom(profile) });
+  const old = await fetchOldSiteScores(supabase, [leadId]);
+  const score = computeScore({ ...lead, web: webSignalsFrom(profile), old_site_score: old.get(leadId) ?? null });
   await supabase.from("leads").update({ score }).eq("id", leadId);
   await supabase.from("audit_events").insert({
     actor_id: user.id,
@@ -204,6 +213,34 @@ export async function analyzeWebsite(leadId: string) {
     entity_type: "lead",
     entity_id: leadId,
     metadata: { error: profile.error, score, observations: obs?.error ? obs.error.message : rows.length },
+  });
+  revalidatePath(`/leads/${leadId}`);
+  revalidatePath("/leads");
+}
+
+/** Revisa si la web propia del lead está vieja o rota (site-audit.ts), guarda las señales como observaciones y recalcula el score. */
+export async function auditWebsite(leadId: string) {
+  if (!UUID.test(leadId)) return;
+  const { supabase, user } = await requireAdmin();
+  const { data: lead } = await supabase
+    .from("leads")
+    .select("id,category,city,address,phone,email,has_website,website_url")
+    .eq("id", leadId)
+    .maybeSingle();
+  if (!lead?.website_url || classifyWebsite(lead.website_url) !== "own") return;
+  const audit = await auditSite(lead.website_url);
+  const saved = await saveSiteAudit(supabase, lead, audit);
+  await supabase.from("audit_events").insert({
+    actor_id: user.id,
+    action: "lead.site_audited",
+    entity_type: "lead",
+    entity_id: leadId,
+    metadata: {
+      error: audit.error ?? saved.error ?? null,
+      old_site_score: audit.error ? null : audit.score,
+      signals: audit.signals.map((s) => s.code),
+      score: saved.score,
+    },
   });
   revalidatePath(`/leads/${leadId}`);
   revalidatePath("/leads");

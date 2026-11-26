@@ -1,67 +1,143 @@
 "use client";
 
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { startTransition, useActionState, useCallback, useRef, useState } from "react";
+import { FormField } from "@/components/dashboard/form-field";
 import { Button } from "@/components/ui/button";
 import { REPLY_CHANNELS, channelLabel } from "@/lib/leads/reply";
 import type { LeadActionState } from "./actions";
 
 function Feedback({ state }: { state: LeadActionState }) {
-  if (state?.error) return <p role="alert" className="text-sm text-destructive">{state.error}</p>;
-  if (state?.ok) return <p role="status" className="text-sm">{state.ok}</p>;
+  if (state?.error)
+    return (
+      <p role="alert" className="text-sm font-semibold text-danger">
+        {state.error}
+      </p>
+    );
+  if (state?.ok)
+    return (
+      <p role="status" className="text-sm font-semibold text-toldo">
+        {state.ok}
+      </p>
+    );
   return null;
 }
 
+/**
+ * Registrar a mano lo que contestó. Si falla, lo escrito queda; si sale bien, el formulario se limpia
+ * y la pantalla se refresca (la acción solo revalida las rutas del prospecto).
+ */
 export function ReplyForm({
   action,
+  defaultChannel = "whatsapp",
 }: {
   action: (prev: LeadActionState, form: FormData) => Promise<LeadActionState>;
+  defaultChannel?: string;
 }) {
-  const [state, formAction, pending] = useActionState(action, null);
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [state, formAction, pending] = useActionState(async (prev: LeadActionState, form: FormData) => {
+    const r = await action(prev, form);
+    if (r?.ok) {
+      formRef.current?.reset();
+      router.refresh();
+    }
+    return r;
+  }, null);
   return (
-    <form action={formAction} className="space-y-3">
-      <label className="block space-y-1 text-sm">
-        <span className="block text-xs text-muted-foreground">Canal</span>
-        <select name="channel" defaultValue="whatsapp" className="field">
+    <form
+      ref={formRef}
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = new FormData(e.currentTarget);
+        startTransition(() => formAction(form));
+      }}
+      className="grid gap-3"
+    >
+      <FormField id="reply-channel" label="Por dónde respondió" className="max-w-56">
+        <select name="channel" defaultValue={defaultChannel} className="field">
           {REPLY_CHANNELS.map((c) => (
             <option key={c} value={c}>
               {channelLabel(c)}
             </option>
           ))}
         </select>
-      </label>
-      <label className="block space-y-1 text-sm">
-        <span className="block text-xs text-muted-foreground">Qué respondió</span>
-        <textarea
-          name="body"
-          rows={4}
-          maxLength={2000}
-          required
-          className="field h-auto! py-2.5 leading-relaxed"
-        />
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="baja" className="size-4" />
+      </FormField>
+      <FormField id="reply-body" label="Qué respondió" hint="Copiá el texto tal cual lo mandó.">
+        <textarea name="body" rows={4} maxLength={2000} required className="field h-auto! py-2.5 leading-relaxed" />
+      </FormField>
+      <label className="flex min-h-11 items-center gap-2.5 text-sm">
+        <input type="checkbox" name="baja" className="size-4 accent-toldo" />
         Pidió que no le escribamos más (guarda la baja)
       </label>
-      <Button type="submit" disabled={pending}>
-        {pending ? "Guardando…" : "Guardar respuesta"}
-      </Button>
-      <Feedback state={state} />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={pending}>
+          {pending ? "Guardando…" : "Guardar respuesta"}
+        </Button>
+        <div aria-live="polite">
+          <Feedback state={state} />
+        </div>
+      </div>
     </form>
   );
 }
 
+/** Dar de baja pide confirmación: guarda los contactos en la lista de bajas y descarta el prospecto. */
 export function SuppressForm({ action }: { action: () => Promise<LeadActionState> }) {
-  const [state, formAction, pending] = useActionState(action, null);
+  const [confirming, setConfirming] = useState(false);
+  const back = useRef(false);
+  const focusOnMount = useCallback((el: HTMLButtonElement | null) => el?.focus(), []);
+  const [state, formAction, pending] = useActionState(async () => {
+    const r = await action();
+    back.current = true;
+    setConfirming(false);
+    return r;
+  }, null);
+  if (!confirming)
+    return (
+      <div className="grid justify-items-start gap-2 md:justify-items-end">
+        <Button
+          type="button"
+          variant="destructive"
+          ref={(el: HTMLButtonElement | null) => {
+            if (el && back.current) {
+              back.current = false;
+              el.focus();
+            }
+          }}
+          onClick={() => setConfirming(true)}
+        >
+          Dar de baja
+        </Button>
+        <div aria-live="polite">
+          <Feedback state={state} />
+        </div>
+      </div>
+    );
   return (
-    <form action={formAction} className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Si pidió que no le escribamos más: guarda su teléfono y email en la lista de bajas y descarta el prospecto.
-      </p>
-      <Button type="submit" variant="destructive" disabled={pending}>
-        {pending ? "Registrando…" : "Dar de baja"}
-      </Button>
-      <Feedback state={state} />
+    <form action={formAction} className="grid gap-2 md:justify-items-end">
+      <p className="text-sm font-semibold">¿Seguro? No se le va a poder escribir más.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={pending}
+          ref={focusOnMount}
+          onClick={() => {
+            back.current = true;
+            setConfirming(false);
+          }}
+        >
+          Cancelar
+        </Button>
+        <Button
+          type="submit"
+          variant="destructive"
+          disabled={pending}
+        >
+          {pending ? "Registrando…" : "Sí, dar de baja"}
+        </Button>
+      </div>
     </form>
   );
 }

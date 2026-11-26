@@ -11,7 +11,7 @@ Claude Code (local) -> GitHub -> Vercel (Next.js: dashboard + API)
 - Un solo repo, una sola app Next.js (dashboard + backend).
 - Mercado inicial: Argentina; el esquema es agnóstico (`country_code`) para vender afuera después. Las reglas por país viven en `docs/SALES_RULES.md`.
 - MVP sin n8n: tareas programadas con Vercel Cron o `pg_cron`. n8n se suma solo si aporta (menos piezas, menos costo).
-- Demos: dos carriles. (1) plantillas por rubro + contenido generado por IA para volumen; (2) diseño único hecho con Claude Code para leads calientes.
+- Demos: a medida, una página de código por negocio (`src/components/demo/custom/<clave>/`, ver `docs/DEMO_A_MEDIDA.md`). Las plantillas por rubro y el motor generativo quedan como ejemplos internos y para demos viejas.
 - Claude Code es herramienta de desarrollo, no corre en producción.
 - Sin Redis, colas ni microservicios en v1.
 
@@ -77,3 +77,34 @@ Migraciones en `supabase/migrations/`; tests de RLS y aprobaciones en `supabase/
 - Prospecto: botón "Dar de baja" (guarda teléfono/email hasheados y descarta el lead).
 - Verificado: lint, typecheck, 37 tests, build, `db:test`, y un recorrido por la API local (RLS) con el admin del seed. No se probó la pantalla en un navegador.
 - Pendiente: registrar visitas a la demo, respuestas entrantes manuales, alta de leads.
+
+## Implementado (captación, fase 1: 2026-11-25)
+- Búsqueda OSM (`src/lib/leads/osm.ts`): 21 rubros con varios filtros Overpass por rubro (`filters[]`, se unen en una sola consulta). Incluye restaurante, heladería, panadería, estética, odontología, veterinaria y óptica. Peluquería excluye barberías. Provincia opcional (`PROVINCES`, ISO 3166-2) para evitar ciudades homónimas; también es fuente de `region` si el lugar no trae `addr:province`. `contact:whatsapp` cuenta como teléfono.
+- Campañas: columna `province_code` y unicidad por (país, rubro, ciudad, provincia) en `20261125100000_campaign_province.sql`.
+- Piloto automático (`prepare.ts`): reemplazado en la Etapa A (ver abajo).
+- Link público `/d/[token]`: `generateMetadata` con el nombre del negocio (título, descripción, `og:*`, `noindex`) y `opengraph-image.tsx` (1200x630, paleta del spec o neutra). Lectura compartida y cacheada por pedido en `src/lib/demos/public.ts`. `metadataBase` sale de `NEXT_PUBLIC_APP_URL` y está en el layout raíz: la imagen por convención de archivo se resuelve contra esa base.
+- Primer mensaje: `angleFor` (`src/lib/outreach/angle.ts`) suma una línea si el último `lead_research` tiene una señal verificada; `draftMessage` audita qué ángulo usó.
+- Límite conocido: Overpass público responde 502/504 seguido y OSM trae pocos teléfonos en localidades chicas.
+
+## Implementado (captación, Etapa B: Overture + web vieja, 2026-11-26)
+- Migración `20261126100000_overture_places.sql`: `leads.overture_id` (único por `country_code`), `lat`/`lon` (van juntos), `source_record` (jsonb, máx. 8 KB, solo la fuente y su licencia), `campaigns.daily_site_audits` (0 a 50, 0 = apagado), `automation_runs.audited` y las señales `old_site_score` / `old_site_signal` en `signal_codes`.
+- Importador `scripts/import-overture.mjs` (`npm run import:overture`): lee Overture Maps Places directo del bucket público de S3 con DuckDB (`@duckdb/node-api`, solo devDependency; la app no lo importa). La localidad sale del polígono de `divisions/division_area` (región ISO, p. ej. `AR-X`); con `--bbox` se usa ese recuadro. Rubros mapeados a `taxonomy.primary` en `src/lib/leads/overture.ts`. Descarta `confidence` menor a 0,5 y los cerrados; `operating_status` viene vacío en casi todo AR y se toma como abierto. Solo escribe en Supabase local salvo `--remote`. `scripts/ts-hooks.mjs` deja que el script use los módulos TS de `src/lib`.
+- Dedupe (`src/lib/leads/dedupe.ts`): `overture_id` > dominio > teléfono (últimos 10 dígitos) > nombre normalizado a menos de 250 m o en la misma ciudad. Correr el importador dos veces no duplica.
+- Clasificación de web (`src/lib/leads/website.ts`): redes, link-in-bio, WhatsApp, portales (Booking, TripAdvisor, PedidosYa...), acortadores y sitios `gob.ar`/`gov.ar` no cuentan como web propia. Un lead con solo redes guarda el link en `website_url` con `has_website = false` y `domain = null`, y suma como "No tiene web". Los subdominios de constructores gratis (wixsite.com, blogspot, jimdo...) sí cuentan como web propia; la revisión los marca.
+- Detector de web vieja (`src/lib/leads/site-audit.ts`): un GET a la portada (2 MB, 8 s, 3 redirecciones, protección SSRF de `profile.ts`). Señales con puntos: sitio caído 80, dominio estacionado 80, HTTPS roto 25, sin HTTPS 20, sin viewport 25, © de hace 3+ años 20, tecnología vieja (jQuery 1.x, Flash, frames) 20, constructor gratis 15, sin título 10, página pesada 10; tope 100. Se guarda como observaciones `verified` con la URL de evidencia.
+- Score: con revisión ≥ 50 la web propia suma un bonus, pero el total del bloque web queda por debajo de "No tiene web" (40 contra 45).
+- Panel: filtro "Sin página" / "Con web propia" en `/leads` (`?web=sin|propia`), columna Web (Sí / Solo redes / No), sección "¿Web vieja?" con botón "Revisar web" en la ficha, y la atribución de Overture con la licencia de la fuente.
+- Piloto automático: paso de revisión entre descubrir y preparar, acotado por `campaigns.daily_site_audits` (apagado por defecto).
+- Licencias: Overture Places es CDLA Permissive 2.0, con registros de Foursquare (Apache 2.0) y AllThePlaces (CC0 1.0). La ficha muestra fuente y licencia por lead.
+- Límites conocidos: el dominio estacionado solo se detecta por textos típicos (una redirección a una página de "suspendido" del hosting no siempre se reconoce); algunos dominios de Overture apuntan a sitios ajenos; las búsquedas OSM todavía no guardan `lat`/`lon` en la inserción.
+## Implementado (demos a medida, Etapa A: 2026-11-25)
+- Migración `20261125110000_demo_custom_page.sql`: `demos.custom_page` (clave `nombre-vN`, formato validado, índice único: una página es de una sola demo). `request_demo_approval` acepta una demo con página; el hash de la aprobación suma `page:<clave>` (las aprobaciones viejas siguen valiendo). `demos_publish_guard` usa el mismo hash y no deja cambiar la página de una demo publicada. `get_published_demo` devuelve la clave.
+- Registro: `src/components/demo/custom/metas.ts` (firmas) y `registry.tsx` (componentes). `DemoRenderer` la muestra primero; clave desconocida, aviso en vez de otra página. La imagen `og` usa la paleta de la firma.
+- Firmas y parecido: `src/lib/demos/signature.ts` (tipografías, paleta con distancia CIE76, portada, motivo, orden de secciones). Umbral 3, y 2 contra una página vendida. `pageFitsLead` limita qué páginas se pueden asignar a cada demo (el panel y la acción del servidor).
+- Congelado: `scripts/lock-page.mjs` guarda en `locks.json` el hash del código y las imágenes de una página; el test falla si cambia.
+- Panel: demo «pendiente de diseño» con el resumen del lead (`src/lib/demos/brief.ts`, solo datos cargados y señales `verified`) y la elección de página. Se sacaron «Generar diseño» y la elección de plantilla.
+- Piloto automático (`prepare.ts`): sin IA; abre la demo a medida pendiente de diseño para los mejores leads nuevos. Score sin «rubro con plantilla».
+- Estilos por página en CSS plano con clases prefijadas (los CSS Modules no funcionan con la regla Turbopack).
+- Pilotos: `bruma-cafe-v2` y `lumbre-cafe-v2` (cafeterías ficticias) se borraron el 2026-11-26 al cambiar el proceso de diseño; hay copia fuera del repo (`~/Desktop/trm-pilotos-2026-11-26.tar.gz`). Las v1 se habían borrado antes. No queda ninguna página registrada.
+
+- Observado sin tocar: con token inválido, `/d/[token]` muestra la página 404 pero responde HTTP 200 (el `notFound()` ocurre dentro de `<Suspense>`). En `next start`, las rutas del panel registran avisos de `Date.now()` durante el prerender.

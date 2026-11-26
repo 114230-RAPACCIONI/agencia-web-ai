@@ -44,5 +44,14 @@ next-env.d.ts
 # browser MCP logs/screenshots
 .playwright-mcp/
 
+# impeccable: maquetas, specs y capturas de trabajo de cada página a medida
+src/components/demo/custom/*/.impeccable/
+src/components/demo/custom/*/assets/
+.impeccable/panel/
+
+# capturas de verificación de demos y cachés de Python de las skills
+.verify/
+__pycache__/
+
 # local Claude settings
 .claude/settings.local.json

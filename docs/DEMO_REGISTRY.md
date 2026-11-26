@@ -1,6 +1,13 @@
 # Registro de demos y estilos
 
-Fuente de verdad de qué plantilla usa cada rubro y qué firma visual tiene. **Se lee antes de pensar cualquier demo y se actualiza al terminarla.** Lo hace cumplir `tests/unit/demo-registry.test.ts`.
+> **Desde la Etapa A (2026-11-25) las demos nuevas son a medida**: una página propia por negocio, diseñada desde cero. El flujo está en `docs/DEMO_A_MEDIDA.md` y el registro vivo es `src/components/demo/custom/` (firmas en cada `meta.ts`, test de parecido en `tests/unit/custom-pages.test.tsx`). Las plantillas y el motor generativo de abajo quedan como **ejemplos internos** y para mostrar demos viejas: no se asignan a demos nuevas.
+
+## Páginas a medida
+| Clave | Negocio | Rubro y ciudad | Titular / cuerpo | Portada | Motivo | Imágenes |
+|---|---|---|---|---|---|---|
+| — | Ninguna todavía | | | | | |
+
+Fuente de verdad de qué plantilla usa cada rubro y qué firma visual tiene (histórico). Lo hace cumplir `tests/unit/demo-registry.test.ts`.
 
 ## Regla de oro
 Cada rubro tiene su propia plantilla con firma propia. Nunca se reusa la plantilla de otro rubro "porque ya existe", y nunca se arma una demo sin pasar por este registro. Dos plantillas no pueden compartir tipografía de titulares ni paleta base.

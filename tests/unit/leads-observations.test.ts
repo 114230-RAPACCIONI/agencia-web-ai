@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { observationsFromProfile } from "@/lib/leads/observations";
+import { latestOldSiteScores, observationsFromAudit, observationsFromProfile } from "@/lib/leads/observations";
 import type { WebProfile } from "@/lib/leads/profile";
 
 const LEAD = "c0000000-0000-0000-0000-000000000001";
@@ -58,5 +58,41 @@ describe("observationsFromProfile", () => {
 
   it("un perfil con error no emite observaciones", () => {
     expect(observationsFromProfile(LEAD, profile({ error: "http_404" }))).toEqual([]);
+  });
+});
+
+describe("observationsFromAudit", () => {
+  it("guarda el puntaje y una fila por señal con evidencia", () => {
+    const rows = observationsFromAudit(LEAD, {
+      url: "http://viejo.com.ar/",
+      final_url: "http://viejo.com.ar/",
+      score: 45,
+      signals: [
+        { code: "no_https", points: 20, evidence: "Abre por http." },
+        { code: "no_viewport", points: 25, evidence: "Sin viewport." },
+      ],
+      error: null,
+    });
+    expect(rows).toEqual([
+      { lead_id: LEAD, signal_code: "old_site_score", value_num: 45, confidence: "verified", evidence_url: "http://viejo.com.ar/" },
+      { lead_id: LEAD, signal_code: "old_site_signal", value_text: "no_https: Abre por http.", confidence: "verified", evidence_url: "http://viejo.com.ar/" },
+      { lead_id: LEAD, signal_code: "old_site_signal", value_text: "no_viewport: Sin viewport.", confidence: "verified", evidence_url: "http://viejo.com.ar/" },
+    ]);
+  });
+
+  it("una web sana deja solo el puntaje 0; una revisión con error no deja nada", () => {
+    expect(observationsFromAudit(LEAD, { url: "https://a.com/", final_url: "https://a.com/", score: 0, signals: [], error: null })).toHaveLength(1);
+    expect(observationsFromAudit(LEAD, { url: "x", final_url: null, score: 0, signals: [], error: "invalid_url" })).toEqual([]);
+  });
+
+  it("latestOldSiteScores toma la última verificada de cada lead", () => {
+    const m = latestOldSiteScores([
+      { lead_id: "a", signal_code: "old_site_score", value_num: 30, confidence: "verified", observed_at: "2026-11-01T00:00:00+00:00" },
+      { lead_id: "a", signal_code: "old_site_score", value_num: 80, confidence: "verified", observed_at: "2026-11-20T00:00:00+00:00" },
+      { lead_id: "b", signal_code: "old_site_score", value_num: 90, confidence: "guess", observed_at: "2026-11-20T00:00:00+00:00" },
+      { lead_id: "c", signal_code: "https", value_num: 1, confidence: "verified", observed_at: "2026-11-20T00:00:00+00:00" },
+    ]);
+    expect([...m]).toEqual([["a", 80]]);
+    expect(latestOldSiteScores(null).size).toBe(0);
   });
 });

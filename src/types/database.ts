@@ -290,6 +290,7 @@ export type Database = {
       }
       automation_runs: {
         Row: {
+          audited: number
           campaign_id: string | null
           cost_usd: number
           error: string | null
@@ -302,6 +303,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          audited?: number
           campaign_id?: string | null
           cost_usd?: number
           error?: string | null
@@ -314,6 +316,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          audited?: number
           campaign_id?: string | null
           cost_usd?: number
           error?: string | null
@@ -344,10 +347,12 @@ export type Database = {
           created_at: string
           daily_new_leads: number
           daily_prepare: number
+          daily_site_audits: number
           id: string
           last_run_at: string | null
           min_score: number
           name: string
+          province_code: string | null
           updated_at: string
         }
         Insert: {
@@ -358,10 +363,12 @@ export type Database = {
           created_at?: string
           daily_new_leads?: number
           daily_prepare?: number
+          daily_site_audits?: number
           id?: string
           last_run_at?: string | null
           min_score?: number
           name: string
+          province_code?: string | null
           updated_at?: string
         }
         Update: {
@@ -372,10 +379,12 @@ export type Database = {
           created_at?: string
           daily_new_leads?: number
           daily_prepare?: number
+          daily_site_audits?: number
           id?: string
           last_run_at?: string | null
           min_score?: number
           name?: string
+          province_code?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -423,6 +432,7 @@ export type Database = {
         Row: {
           ai_draft: Json | null
           content: Json
+          custom_page: string | null
           design_spec: Json | null
           created_at: string
           expires_at: string | null
@@ -441,6 +451,7 @@ export type Database = {
         Insert: {
           ai_draft?: Json | null
           content?: Json
+          custom_page?: string | null
           design_spec?: Json | null
           created_at?: string
           expires_at?: string | null
@@ -459,6 +470,7 @@ export type Database = {
         Update: {
           ai_draft?: Json | null
           content?: Json
+          custom_page?: string | null
           design_spec?: Json | null
           created_at?: string
           expires_at?: string | null
@@ -547,13 +559,17 @@ export type Database = {
           google_place_id: string | null
           has_website: boolean | null
           id: string
+          lat: number | null
+          lon: number | null
           meeting_at: string | null
           notes: string | null
           osm_id: string | null
+          overture_id: string | null
           phone: string | null
           region: string | null
           score: number | null
           source: string
+          source_record: Json | null
           status: string
           updated_at: string
           website_url: string | null
@@ -571,13 +587,17 @@ export type Database = {
           google_place_id?: string | null
           has_website?: boolean | null
           id?: string
+          lat?: number | null
+          lon?: number | null
           meeting_at?: string | null
           notes?: string | null
           osm_id?: string | null
+          overture_id?: string | null
           phone?: string | null
           region?: string | null
           score?: number | null
           source?: string
+          source_record?: Json | null
           status?: string
           updated_at?: string
           website_url?: string | null
@@ -595,13 +615,17 @@ export type Database = {
           google_place_id?: string | null
           has_website?: boolean | null
           id?: string
+          lat?: number | null
+          lon?: number | null
           meeting_at?: string | null
           notes?: string | null
           osm_id?: string | null
+          overture_id?: string | null
           phone?: string | null
           region?: string | null
           score?: number | null
           source?: string
+          source_record?: Json | null
           status?: string
           updated_at?: string
           website_url?: string | null

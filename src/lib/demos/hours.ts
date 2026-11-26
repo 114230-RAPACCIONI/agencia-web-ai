@@ -11,6 +11,7 @@ function plain(s: string): string {
 }
 
 function daysOf(spec: string): number[] {
+  if (/\b(todos los dias|toda la semana|diario)\b/.test(spec)) return [0, 1, 2, 3, 4, 5, 6];
   const out: number[] = [];
   for (const piece of spec.split(/,|\sy\s/)) {
     const range = piece.match(new RegExp(`${DAY_RE}\\s*(?:a|al|-|–)\\s*${DAY_RE}`));
@@ -46,7 +47,9 @@ export function parseSchedule(hours: string): Schedule | null {
   const schedule: Schedule = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
   let parsed = 0;
   for (const line of plain(hours).split(/\r?\n|;/)) {
-    const i = line.indexOf(":");
+    // "Todos los días, de 8 a 20": sin dos puntos, la primera coma separa los días del horario.
+    let i = line.indexOf(":");
+    if (i < 0 || /\d/.test(line.slice(0, i))) i = line.indexOf(",");
     if (i < 0) continue;
     const spec = line.slice(0, i);
     if (/\d/.test(spec)) continue;

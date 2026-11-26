@@ -12,6 +12,15 @@ describe("hours", () => {
     expect(s[0]).toEqual(s[6]);
   });
 
+  it("acepta la coma en vez de los dos puntos y 'todos los días'", () => {
+    const todos = parseSchedule("Todos los días, de 8 a 20")!;
+    for (let d = 0; d < 7; d++) expect(todos[d]).toEqual([[480, 1200]]);
+    const semana = parseSchedule("Lunes a viernes, 9 a 18")!;
+    expect(semana[1]).toEqual([[540, 1080]]);
+    expect(semana[0]).toEqual([]);
+    expect(parseSchedule("Martes 8:30 a 12, consultar")).toBeNull();
+  });
+
   it("devuelve null si no entiende el texto", () => {
     expect(parseSchedule("Consultar por WhatsApp")).toBeNull();
     expect(parseSchedule("")).toBeNull();

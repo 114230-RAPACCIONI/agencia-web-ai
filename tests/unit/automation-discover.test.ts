@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { discover, pickNew, type Campaign } from "@/lib/automation/discover";
 import type { Candidate } from "@/lib/leads/osm";
 
@@ -67,6 +67,15 @@ describe("discover", () => {
     const leads = calls.filter((c) => c.table === "leads" && c.op === "insert");
     expect(leads).toHaveLength(2);
     expect(leads[0].row).toMatchObject({ campaign_id: "c1", source: "osm", country_code: "AR" });
+  });
+
+  it("busca con la provincia de la campaña", async () => {
+    const { db } = fakeDb();
+    const search = vi.fn(async () => []);
+    await discover(db, { ...campaign, province_code: "AR-X" }, search);
+    expect(search).toHaveBeenCalledWith("peluqueria", "Rosario", "AR-X");
+    await discover(db, campaign, search);
+    expect(search).toHaveBeenLastCalledWith("peluqueria", "Rosario", null);
   });
 
   it("registra el error de la búsqueda", async () => {

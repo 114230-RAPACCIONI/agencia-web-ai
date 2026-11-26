@@ -93,17 +93,36 @@ const guardedLookup: net.LookupFunction = (hostname, options, cb) => {
   });
 };
 
-type Raw = { status: number; location: string | null; html: string; lastModified: string | null };
+export type Raw = {
+  status: number;
+  location: string | null;
+  html: string;
+  lastModified: string | null;
+  /** Bytes recibidos del cuerpo (hasta el tope). */
+  bytes: number;
+  /** El cuerpo superó maxBytes y se cortó. */
+  truncated: boolean;
+};
 
-function fetchOnce(u: URL): Promise<Raw> {
+export type FetchLimits = { maxBytes?: number; timeoutMs?: number };
+
+/**
+ * Un GET sin seguir redirecciones, con la red protegida: DNS filtrado contra IPs privadas
+ * (también al conectar), sin agente ni proxy, tope de cuerpo y plazo total. Los redirects
+ * los sigue quien llama, validando cada `location` con safeUrl.
+ */
+export function fetchOnce(u: URL, limits: FetchLimits = {}): Promise<Raw> {
+  const maxBytes = limits.maxBytes ?? MAX_BYTES;
+  const timeoutMs = limits.timeoutMs ?? TIMEOUT_MS;
   return new Promise((resolve, reject) => {
     const lib = u.protocol === "https:" ? https : http;
+    let timedOut = false;
     const req = lib.request(
       u,
       {
         method: "GET",
         lookup: guardedLookup,
-        timeout: TIMEOUT_MS,
+        timeout: timeoutMs,
         agent: false, // no hereda proxies ni agentes del entorno
         headers: { "user-agent": "Mozilla/5.0 (compatible; AgenciaBot/1.0)", accept: "text/html" },
       },
@@ -113,22 +132,42 @@ function fetchOnce(u: URL): Promise<Raw> {
         const lastModified = typeof res.headers["last-modified"] === "string" ? res.headers["last-modified"] : null;
         const chunks: Buffer[] = [];
         let size = 0;
+        let truncated = false;
         res.on("data", (c: Buffer) => {
-          size += c.length;
-          if (size > MAX_BYTES) {
+          if (truncated) return;
+          if (size + c.length > maxBytes) {
+            truncated = true;
+            chunks.push(c.subarray(0, maxBytes - size));
+            size = maxBytes;
             res.destroy();
             return;
           }
+          size += c.length;
           chunks.push(c);
         });
-        const done = () => resolve({ status, location, lastModified, html: Buffer.concat(chunks).toString("utf8") });
+        const done = () => {
+          clearTimeout(deadline);
+          if (timedOut) return reject(new Error("timeout"));
+          resolve({ status, location, lastModified, html: Buffer.concat(chunks).toString("utf8"), bytes: size, truncated });
+        };
         res.on("end", done);
         res.on("close", done);
-        res.on("error", reject);
+        res.on("error", (e) => (truncated ? done() : reject(e)));
       },
     );
-    req.on("timeout", () => req.destroy(new Error("timeout")));
-    req.on("error", reject);
+    // `timeout` de Node es por inactividad: el plazo total evita un servidor que gotea bytes.
+    const deadline = setTimeout(() => {
+      timedOut = true;
+      req.destroy(new Error("timeout"));
+    }, timeoutMs);
+    req.on("timeout", () => {
+      timedOut = true;
+      req.destroy(new Error("timeout"));
+    });
+    req.on("error", (e) => {
+      clearTimeout(deadline);
+      reject(e);
+    });
     req.end();
   });
 }

@@ -3,11 +3,12 @@
 import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { AiError } from "@/lib/ai/claude";
-import { generateDesignSpec } from "@/lib/ai/demo-art";
 import { generateDemoCopy, importCopy, SIMULATED_MARK } from "@/lib/ai/demo-copy";
 import { cleanReason, copyFields, wasEdited } from "@/lib/ai/corrections";
 import { requireAdmin } from "@/lib/auth";
-import { templateById, templateForCategory } from "@/lib/demos/templates";
+import { customPageMeta } from "@/components/demo/custom/metas";
+import { pageFitsLead } from "@/lib/demos/signature";
+import { templateById } from "@/lib/demos/templates";
 import {
   parseDemoContent,
   parseServicesText,
@@ -95,32 +96,14 @@ export async function saveContent(
 export async function requestApproval(demoId: string) {
   if (!UUID.test(demoId)) return;
   const { supabase, user } = await requireAdmin();
-  // Sin plantilla ni dirección de arte generada no hay nada que mostrar: no se pide aprobación.
-  const { data: d } = await supabase.from("demos").select("template,design_spec").eq("id", demoId).maybeSingle();
-  if (!d?.template && !d?.design_spec) return;
+  // Sin página asignada (ni plantilla o spec en demos viejas) no hay nada que mostrar: no se pide aprobación.
+  const { data: d } = await supabase.from("demos").select("template,design_spec,custom_page").eq("id", demoId).maybeSingle();
+  if (!d?.template && !d?.design_spec && !d?.custom_page) return;
   const { error } = await supabase.rpc("request_demo_approval", {
     p_demo_id: demoId,
   });
   if (error) return;
   await audit(supabase, user.id, "demo.approval_requested", demoId);
-}
-
-/** Una demo a medida pasa a usar la plantilla del rubro una vez que esa plantilla existe. Solo en borrador. */
-export async function assignTemplate(demoId: string) {
-  if (!UUID.test(demoId)) return;
-  const { supabase, user } = await requireAdmin();
-  const { data: d } = await supabase
-    .from("demos")
-    .select("status,template,leads(category)")
-    .eq("id", demoId)
-    .maybeSingle();
-  if (!d || d.status !== "draft" || d.template) return;
-  const t = templateForCategory(d.leads?.category ?? null);
-  if (!t) return;
-  const { error } = await supabase.from("demos").update({ template: t.id, lane: "template" }).eq("id", demoId);
-  if (error) return;
-  await audit(supabase, user.id, "demo.template_assigned", demoId, { template: t.id });
-  revalidatePath(`/demos/${demoId}`);
 }
 
 export async function decideApproval(demoId: string, approve: boolean) {
@@ -284,33 +267,43 @@ export async function importContent(
   return null;
 }
 
-/** Genera la dirección de arte (design_spec) para un rubro sin plantilla. Solo en borrador y sin plantilla. */
-export async function generateDesign(demoId: string): Promise<ActionState> {
+/** Asigna la página a medida (registrada en el código) a una demo en borrador. Una página es de una sola demo. */
+export async function assignCustomPage(
+  demoId: string,
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
   if (!UUID.test(demoId)) return { error: "Demo inválida." };
+  const key = String(formData.get("page") ?? "");
+  const meta = customPageMeta(key);
+  if (!meta) return { error: "Esa página no está registrada en el código." };
   const { supabase, user } = await requireAdmin();
-  const { data: demo } = await supabase
-    .from("demos")
-    .select("id,status,template,leads(id,business_name,category,city,region,address,phone)")
-    .eq("id", demoId)
-    .maybeSingle();
-  if (!demo || demo.status !== "draft" || demo.template || !demo.leads) {
-    return { error: "Solo se genera el diseño en una demo en borrador sin plantilla." };
+  const { data: demo } = await supabase.from("demos").select("leads(business_name)").eq("id", demoId).maybeSingle();
+  if (!demo?.leads || !pageFitsLead(meta, demo.leads.business_name)) {
+    return { error: "Esa página se diseñó para otro negocio." };
   }
-
-  let result;
-  try {
-    result = await generateDesignSpec(supabase, demo.leads);
-  } catch (e) {
-    return { error: e instanceof AiError ? e.message : "No se pudo generar el diseño." };
-  }
-
   const { data, error } = await supabase
     .from("demos")
-    .update({ design_spec: result.spec, lane: "generated" })
+    .update({ custom_page: key, lane: "custom", template: null, design_spec: null })
     .eq("id", demoId)
     .eq("status", "draft")
     .select("id");
-  if (error || !data?.length) return { error: "No se pudo guardar el diseño." };
-  await audit(supabase, user.id, "demo.design_generated", demoId, { simulated: result.simulated });
+  if (error?.code === "23505") return { error: "Esa página ya es de otra demo." };
+  if (error || !data?.length) return { error: "No se pudo asignar (solo en borrador)." };
+  await audit(supabase, user.id, "demo.custom_page_assigned", demoId, { page: key });
   return null;
+}
+
+/** Saca la página asignada (vuelve a "pendiente de diseño"). Solo en borrador. */
+export async function clearCustomPage(demoId: string) {
+  if (!UUID.test(demoId)) return;
+  const { supabase, user } = await requireAdmin();
+  const { data, error } = await supabase
+    .from("demos")
+    .update({ custom_page: null })
+    .eq("id", demoId)
+    .eq("status", "draft")
+    .select("id");
+  if (error || !data?.length) return;
+  await audit(supabase, user.id, "demo.custom_page_cleared", demoId);
 }

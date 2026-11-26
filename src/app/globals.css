@@ -4,25 +4,46 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Dirección "Vidriera de barrio" (docs/panel/PROCESO.md). Toldo verde arriba, fondo de vereda,
+ * superficies blancas sin sombra, un amarillo que solo marca la próxima acción y la demo de cada
+ * negocio en un marco de aluminio. Los nombres de color no chocan con las variables que definen
+ * las demos (--ink, --surface, --field…): acá todo vive bajo --color-*.
+ */
+@theme {
+  --color-toldo: #1d4634;
+  --color-toldo-hover: #275841;
+  --color-toldo-line: #2f6049;
+  --color-toldo-deep: #163a2a;
+  --color-ground: #eef1ec;
+  --color-surface: #ffffff;
+  --color-sunk: #f6f8f5;
+  --color-line: #d5dbd3;
+  --color-line-strong: #b4beb3;
+  --color-ink: #14201a;
+  --color-ink-2: #4c5a52;
+  --color-ink-3: #5e6b63;
+  --color-action: #f6c31c;
+  --color-action-hover: #e8b305;
+  --color-action-edge: #d9a900;
+  --color-aluminio: #262b28;
+  --color-urgent: #a1380b;
+  --color-danger: #9b1c1c;
+  --color-danger-line: #d8b4b4;
+  --color-danger-bg: #fbf0f0;
+  --color-track: #dde3db;
+
+  --radius-frame: 10px;
+  --radius-tag: 4px;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-onest);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
+  --font-panel: var(--font-archivo-panel), system-ui, sans-serif;
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -42,115 +63,40 @@
   --color-success: var(--success);
   --color-info: var(--info);
   --color-warning: var(--warning);
-  --color-copper: var(--copper);
-  --color-copper-ink: var(--copper-ink);
-  --radius-card: 24px;
-  --radius-control: 14px;
-  --radius-nav: 14px;
-  --shadow-card: var(--shadow-glass);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-control: 6px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 14px;
+  --radius-4xl: 16px;
 }
 
-/*
- * Dirección visual: vidrio esmerilado sobre un fondo arena/durazno, tinta
- * oscura y un único acento cobre. El color vive en los datos (barras,
- * progreso, estado), no en el chrome.
- */
+/* Tokens de shadcn apuntando a la paleta del panel. Las demos solo heredan --muted-foreground. */
 :root {
-  --background: #e9dfd7;
-  --foreground: #211e25;
-  --card: rgba(255, 255, 255, 0.5);
-  --card-foreground: #211e25;
-  --popover: #fbf8f5;
-  --popover-foreground: #211e25;
-  --primary: #28232a;
+  --background: var(--color-ground);
+  --foreground: var(--color-ink);
+  --card: var(--color-surface);
+  --card-foreground: var(--color-ink);
+  --popover: var(--color-surface);
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-ink);
   --primary-foreground: #ffffff;
-  --secondary: rgba(255, 255, 255, 0.55);
-  --secondary-foreground: #211e25;
-  --muted: rgba(120, 90, 70, 0.08);
-  --muted-foreground: #6b625c;
-  --accent: rgba(201, 125, 78, 0.14);
-  --accent-foreground: #94441c;
-  --destructive: #b83a30;
-  --success: #3a7f55;
-  --info: #5b6fa8;
-  --warning: #a8680f;
-  --border: rgba(86, 58, 42, 0.14);
-  --input: rgba(86, 58, 42, 0.16);
-  --ring: #c77a4a;
-  --copper: #d98a57;
-  --copper-ink: #94441c;
-  --chart-1: #eba372;
-  --chart-2: #d98a6a;
-  --chart-3: #c27a7a;
-  --chart-4: #b3a39a;
-  --chart-5: #28232a;
-  --radius: 0.5rem;
-  --sidebar: transparent;
-  --sidebar-foreground: #211e25;
-  --sidebar-primary: #28232a;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgba(255, 255, 255, 0.7);
-  --sidebar-accent-foreground: #211e25;
-  --sidebar-border: transparent;
-  --sidebar-ring: #c77a4a;
-
-  --glass-bg: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.66),
-    rgba(255, 255, 255, 0.34)
-  );
-  --glass-solid: #f6f0eb;
-  --glass-edge: rgba(255, 255, 255, 0.7);
-  --glass-hover: rgba(255, 255, 255, 0.55);
-  --shadow-glass:
-    inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    0 20px 44px -28px rgba(110, 70, 45, 0.45);
-  --grad-copper: linear-gradient(180deg, #f0a56e 0%, #c9777a 100%);
-  --grad-copper-x: linear-gradient(90deg, #efa56f 0%, #c9777a 100%);
-}
-
-.dark {
-  --background: #171417;
-  --foreground: #f4ede8;
-  --card: rgba(255, 255, 255, 0.07);
-  --card-foreground: #f4ede8;
-  --popover: #231f23;
-  --popover-foreground: #f4ede8;
-  --primary: #f4ede8;
-  --primary-foreground: #211e25;
-  --secondary: rgba(255, 255, 255, 0.08);
-  --secondary-foreground: #f4ede8;
-  --muted: rgba(255, 255, 255, 0.06);
-  --muted-foreground: #aaa09a;
-  --accent: rgba(217, 138, 87, 0.18);
-  --accent-foreground: #f0b48c;
-  --destructive: #e8786d;
-  --border: rgba(255, 255, 255, 0.12);
-  --input: rgba(255, 255, 255, 0.16);
-  --ring: #d98a57;
-  --sidebar-foreground: #f4ede8;
-  --sidebar-primary: #f4ede8;
-  --sidebar-primary-foreground: #211e25;
-  --sidebar-accent: rgba(255, 255, 255, 0.1);
-  --sidebar-accent-foreground: #f4ede8;
-  --sidebar-ring: #d98a57;
-  --glass-bg: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.1),
-    rgba(255, 255, 255, 0.04)
-  );
-  --glass-solid: #231f23;
-  --glass-edge: rgba(255, 255, 255, 0.14);
-  --glass-hover: rgba(255, 255, 255, 0.08);
-  --shadow-glass:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 44px -28px rgba(0, 0, 0, 0.7);
+  --secondary: var(--color-sunk);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-sunk);
+  --muted-foreground: var(--color-ink-2);
+  --accent: var(--color-sunk);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-danger);
+  --success: #135f39;
+  --info: #1e4984;
+  --warning: #674811;
+  --border: var(--color-line);
+  --input: var(--color-line-strong);
+  --ring: var(--color-ink);
+  --radius: 0.375rem;
 }
 
 @layer base {
@@ -159,153 +105,261 @@
   }
   body {
     @apply bg-background text-foreground;
-    background-image:
-      radial-gradient(900px 640px at 0% 0%, #f4cfae 0%, transparent 62%),
-      radial-gradient(760px 640px at 100% 100%, #d9b3a2 0%, transparent 60%),
-      radial-gradient(640px 460px at 62% 0%, #efe3da 0%, transparent 65%);
-    background-attachment: fixed;
-  }
-  .dark body {
-    background-image:
-      radial-gradient(900px 640px at 0% 0%, rgba(217, 138, 87, 0.22) 0%, transparent 62%),
-      radial-gradient(760px 640px at 100% 100%, rgba(170, 100, 110, 0.18) 0%, transparent 60%);
   }
   html {
     @apply font-sans;
   }
   :focus-visible {
-    outline: 2px solid var(--ring);
+    outline: 2px solid var(--color-ink);
     outline-offset: 2px;
   }
   ::selection {
-    background: rgba(217, 138, 87, 0.3);
+    background: #fbe39a;
+    color: var(--color-ink);
   }
 }
 
-/* Superficies de vidrio. Se degradan a sólido sin backdrop-filter o con transparencia reducida. */
+/*
+ * Raíz del panel y del login, junto con `panelFont.variable` (components/dashboard/font.ts). Archivo con eje de ancho: el cuerpo a 100 %, los nombres de
+ * negocio angostos (utility `name-display`) y la marca más angosta todavía.
+ */
+@utility trm {
+  font-family: var(--font-archivo-panel), system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--color-ink);
+  background: var(--color-ground);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+/*
+ * La demo dentro del panel: vuelve a la letra, el cuerpo y el fondo que tiene en /d/[token], fuera de `trm`.
+ * `contain` deja adentro del vidrio lo que la demo fija con position: fixed.
+ */
+@utility demo-stage {
+  font-family: var(--font-onest), system-ui, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  font-variant-numeric: normal;
+  text-rendering: auto;
+  color: var(--foreground);
+  background: var(--background);
+  contain: layout paint;
+}
+
+@utility name-display {
+  font-stretch: 70%;
+  font-weight: 680;
+  letter-spacing: 0;
+  line-height: 1.1;
+}
+
+@utility brand-display {
+  font-stretch: 68%;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+/* Superficies planas: borde fino, sin sombra ni vidrio. */
 @utility panel {
-  background: var(--glass-bg);
-  border: 1px solid var(--glass-edge);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-glass);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  backdrop-filter: blur(22px) saturate(140%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-frame);
 }
 
 @utility panel-quiet {
-  background: var(--glass-hover);
-  border: 1px solid var(--glass-edge);
-  border-radius: calc(var(--radius-card) - 6px);
+  background: var(--color-sunk);
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
 }
 
 @utility panel-dark {
-  color: #f6efe9;
-  background:
-    radial-gradient(420px 260px at 85% 0%, rgba(217, 138, 87, 0.42), transparent 70%),
-    linear-gradient(160deg, #2c2623 0%, #1a1718 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: var(--radius-card);
-  box-shadow: 0 28px 50px -26px rgba(40, 24, 16, 0.7);
+  color: #ffffff;
+  background: var(--color-aluminio);
+  border: 1px solid var(--color-aluminio);
+  border-radius: var(--radius-frame);
 }
 
 @utility field {
-  height: 2.5rem;
+  height: 2.25rem;
   width: 100%;
   min-width: 0;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--input);
-  background: rgba(255, 255, 255, 0.62);
-  padding-inline: 0.875rem;
+  border-radius: 6px;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface);
+  padding-inline: 0.75rem;
   font-size: 0.875rem;
-  color: var(--foreground);
+  color: var(--color-ink);
   transition:
-    border-color 150ms,
-    background-color 150ms,
-    box-shadow 150ms;
+    border-color 150ms ease,
+    box-shadow 150ms ease;
   &::placeholder {
-    color: var(--muted-foreground);
-    opacity: 0.85;
+    color: var(--color-ink-3);
   }
   &:hover {
-    background: rgba(255, 255, 255, 0.8);
+    border-color: var(--color-ink-3);
   }
   &:focus-visible {
     outline: none;
-    border-color: var(--ring);
-    background: #fff;
-    box-shadow: 0 0 0 3px rgba(199, 122, 74, 0.25);
+    border-color: var(--color-ink);
+    box-shadow: 0 0 0 1px var(--color-ink);
   }
   &:disabled {
-    opacity: 0.55;
+    background: var(--color-sunk);
+    color: var(--color-ink-3);
   }
   &[aria-invalid="true"] {
-    border-color: var(--destructive);
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 1px var(--color-danger);
+  }
+  @media (max-width: 767px) {
+    height: 2.75rem;
+    font-size: 1rem;
   }
 }
 
+/* Etiqueta de estado. Sin tono es neutra; el color lo pone `tone-*`. */
 @utility chip {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 0.375rem;
+  gap: 5px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-tag);
   white-space: nowrap;
-  border-radius: 9999px;
-  background: var(--accent);
-  padding: 0.25rem 0.625rem;
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.1;
-  color: var(--accent-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  background: var(--tone-bg, #e8ebe7);
+  color: var(--tone-fg, #3d4741);
 }
 
+/* Un tono por momento del trabajo (src/lib/ui/status-tone.ts). Todos pasan AA sobre su fondo. */
+@utility tone-nuevo {
+  --tone-bg: #e8ebe7;
+  --tone-fg: #3d4741;
+  --tone-solid: #8a958e;
+}
+@utility tone-prep {
+  --tone-bg: #f2ebdb;
+  --tone-fg: #674811;
+  --tone-solid: #c49a3c;
+}
+@utility tone-firma {
+  --tone-bg: #ece5fa;
+  --tone-fg: #4a2d91;
+  --tone-solid: #7a5cc4;
+}
+@utility tone-listo {
+  --tone-bg: #dcf0e3;
+  --tone-fg: #135f39;
+  --tone-solid: #3d9a68;
+}
+@utility tone-enviado {
+  --tone-bg: #e1ebf8;
+  --tone-fg: #1e4984;
+  --tone-solid: #4f7fc0;
+}
+@utility tone-resp {
+  --tone-bg: #fae2eb;
+  --tone-fg: #8b1e4c;
+  --tone-solid: #c4507f;
+}
+@utility tone-cerrado {
+  --tone-bg: #ebecea;
+  --tone-fg: #575c59;
+  --tone-solid: #b0b4b1;
+}
+@utility tone-ganado {
+  --tone-bg: var(--color-toldo);
+  --tone-fg: #ffffff;
+  --tone-solid: var(--color-toldo);
+}
+
+/* Tabla densa. El encabezado queda fijo arriba de su contenedor con scroll o, con data-sticky="page", debajo del toldo. */
 @utility data-table {
   width: 100%;
   font-size: 0.875rem;
   border-collapse: separate;
   border-spacing: 0;
   & th {
-    padding: 0.875rem 1rem;
-    text-align: left;
-    font-size: 0.8125rem;
-    font-weight: 400;
-    color: var(--muted-foreground);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    height: 36px;
+    padding: 0 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-ink-2);
     white-space: nowrap;
+    background: var(--color-sunk);
+    border-bottom: 1px solid var(--color-line);
+  }
+  /* Sin la clase de alineación de la columna; con más especificidad le ganaría a text-right. */
+  & th:not(.text-right) {
+    text-align: left;
   }
   & td {
-    padding: 0.875rem 1rem;
-    border-top: 1px solid var(--border);
+    height: 48px;
+    padding: 6px 12px;
+    border-top: 1px solid var(--color-line);
     vertical-align: middle;
   }
+  & tbody tr:first-child td {
+    border-top: 0;
+  }
   & tbody tr {
-    transition: background-color 150ms;
+    transition: background-color 150ms ease;
   }
   & tbody tr:hover {
-    background: var(--glass-hover);
+    background: var(--color-sunk);
   }
   & td:first-child,
   & th:first-child {
-    padding-left: 1.5rem;
+    padding-left: 16px;
   }
   & td:last-child,
   & th:last-child {
-    padding-right: 1.5rem;
+    padding-right: 16px;
+  }
+  /* El alto del toldo; un var(--x, 0) en top sale compilado como 0. */
+  @media (width >= 64rem) {
+    &[data-sticky="page"] th {
+      top: 56px;
+    }
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .panel,
-  .panel-quiet {
-    background: var(--glass-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+/* El vinilo de la vidriera entra con un barrido: una tapa del color del marco que se corre. */
+@keyframes trm-vinilo {
+  to {
+    transform: translateX(101%);
   }
 }
-@supports not (backdrop-filter: blur(1px)) {
-  .panel,
-  .panel-quiet {
-    background: var(--glass-solid);
+@utility vinilo-sweep {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--color-aluminio);
+    animation: trm-vinilo 280ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 }
+
+/* Persiana baja: demo revocada o vencida. */
+@utility persiana {
+  background: repeating-linear-gradient(180deg, #8f9692 0 5px, #7d8480 5px 6px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
@@ -314,7 +368,6 @@
     animation-duration: 0.01ms !important;
   }
 }
-
 /* Plantillas de demo: movimiento solo con transform; se apaga con prefers-reduced-motion. */
 @keyframes demo-marquee {
   to {

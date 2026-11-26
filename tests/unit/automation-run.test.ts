@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { runBatch } from "@/lib/automation/run";
 
-const camp = (id: string) => ({ id, category: "peluqueria", city: "Rosario", country_code: "AR", daily_new_leads: 5, daily_prepare: 5, min_score: 0 });
+const camp = (id: string) => ({ id, category: "peluqueria", city: "Rosario", province_code: null, country_code: "AR", daily_new_leads: 5, daily_prepare: 5, min_score: 0 });
 
 type Opts = { paused?: boolean | null; campaigns?: ReturnType<typeof camp>[]; lockedIds?: string[] };
 
@@ -47,7 +47,7 @@ describe("runBatch", () => {
 
   it("corre cada campaña activa y cierra su corrida", async () => {
     const { db, updates } = fakeDb({ campaigns: [camp("a"), camp("b")] });
-    const r = await runBatch(db, { search: async () => [], copy: vi.fn() });
+    const r = await runBatch(db, { search: async () => [] });
     expect(r.status).toBe("done");
     expect(r.runs.map((x) => x.status)).toEqual(["ok", "ok"]);
     expect(updates.filter((u) => u.table === "automation_runs")).toHaveLength(2);
@@ -62,13 +62,21 @@ describe("runBatch", () => {
     expect(search).toHaveBeenCalledTimes(1);
   });
 
+  it("revisa webs solo si la campaña lo pide y registra cuántas", async () => {
+    const audit = vi.fn();
+    const { db, updates } = fakeDb({ campaigns: [camp("a"), { ...camp("b"), daily_site_audits: 3 } as ReturnType<typeof camp>] });
+    const r = await runBatch(db, { search: async () => [], audit });
+    expect(r.runs.map((x) => x.audited)).toEqual([0, 0]);
+    // La campaña «b» no tiene leads con web: el paso corre pero no llama al detector.
+    expect(audit).not.toHaveBeenCalled();
+    expect(updates.filter((u) => u.table === "automation_runs").every((u) => u.row.audited === 0)).toBe(true);
+  });
+
   it("si la búsqueda falla, la corrida queda failed y no prepara", async () => {
-    const copy = vi.fn();
     const { db, updates } = fakeDb({ campaigns: [camp("a")] });
-    const r = await runBatch(db, { search: async () => ({ error: "OSM caído" }), copy });
+    const r = await runBatch(db, { search: async () => ({ error: "OSM caído" }) });
     expect(r.runs[0]).toMatchObject({ status: "failed", error: "OSM caído" });
     expect(updates[0].row).toMatchObject({ status: "failed", prepared: 0 });
-    expect(copy).not.toHaveBeenCalled();
   });
 });
 

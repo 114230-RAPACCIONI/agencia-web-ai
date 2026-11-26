@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { angleFor } from "@/lib/outreach/angle";
 import {
   bodyProblem,
   contactHash,
@@ -64,7 +65,7 @@ export async function draftMessage(demoId: string, channel: string): Promise<Out
   const a = await requireAdmin();
   const { data: demo } = await a.supabase
     .from("demos")
-    .select("id,status,lead_id,leads(business_name,category,phone,email)")
+    .select("id,status,lead_id,leads(business_name,category,phone,email,has_website)")
     .eq("id", demoId)
     .maybeSingle();
   if (!demo?.leads || demo.status !== "published") return { error: "La demo tiene que estar publicada." };
@@ -88,6 +89,15 @@ export async function draftMessage(demoId: string, channel: string): Promise<Out
     .not("variant", "is", null)
     .limit(1000);
   const variant = nextVariant((prev ?? []).map((r) => r.variant));
+  // Último análisis de su web: si no hay o falla la lectura, el mensaje sale sin ángulo.
+  const { data: research } = await a.supabase
+    .from("lead_research")
+    .select("data")
+    .eq("lead_id", demo.lead_id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const angle = angleFor(demo.leads.has_website, research?.data);
   const { data: msg, error } = await a.supabase
     .from("messages")
     .insert({
@@ -95,12 +105,12 @@ export async function draftMessage(demoId: string, channel: string): Promise<Out
       direction: "outbound",
       status: "draft",
       variant,
-      body: defaultBody(demo.leads, channel, process.env.OUTREACH_SENDER ?? "", variant),
+      body: defaultBody(demo.leads, channel, process.env.OUTREACH_SENDER ?? "", variant, angle?.line),
     })
     .select("id")
     .single();
   if (error || !msg) return { error: "No se pudo crear el borrador." };
-  await audit(a, "message.drafted", msg.id, demoId, { channel, variant });
+  await audit(a, "message.drafted", msg.id, demoId, { channel, variant, angle: angle?.code ?? "none" });
   return null;
 }
 

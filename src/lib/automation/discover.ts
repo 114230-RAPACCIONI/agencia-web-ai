@@ -10,6 +10,8 @@ export type Campaign = {
   id: string;
   category: string; // id de OSM_CATEGORIES
   city: string;
+  /** ISO 3166-2 (ej. AR-X). Sin provincia se busca la ciudad en todo el país. */
+  province_code?: string | null;
   country_code: string;
   daily_new_leads: number;
   min_score: number;
@@ -22,7 +24,7 @@ export type DiscoverResult = {
   error?: string;
 };
 
-type Search = (categoryId: string, city: string) => Promise<Candidate[] | { error: string }>;
+type Search = (categoryId: string, city: string, provinceCode?: string | null) => Promise<Candidate[] | { error: string }>;
 
 const UNIQUE_VIOLATION = "23505";
 
@@ -45,7 +47,7 @@ export function pickNew(
 export async function discover(db: Db, campaign: Campaign, search: Search = searchOsm): Promise<DiscoverResult> {
   const fail = (found: number, error: string): DiscoverResult => ({ status: "failed", found, inserted: 0, error });
   try {
-    const found = await search(campaign.category, campaign.city);
+    const found = await search(campaign.category, campaign.city, campaign.province_code ?? null);
     if (!Array.isArray(found)) return fail(0, found.error);
 
     const { data: existing, error: readError } = await db

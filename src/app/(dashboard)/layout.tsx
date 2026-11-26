@@ -1,8 +1,8 @@
 import { Suspense } from "react";
-import { Search } from "lucide-react";
-import { MobileNav, Sidebar } from "@/components/dashboard/sidebar";
-import { Button } from "@/components/ui/button";
+import { Topbar } from "@/components/dashboard/topbar";
+import { panelFont } from "@/components/dashboard/font";
 import { requireAdmin } from "@/lib/auth";
+import { toAnswer, unsentRows } from "@/lib/ui/nav";
 import { logout } from "../(auth)/login/actions";
 
 export default function DashboardLayout({
@@ -11,62 +11,81 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense
-      fallback={
-        <p className="p-8 text-sm text-muted-foreground" role="status">
-          Cargando…
-        </p>
-      }
-    >
-      <Shell>{children}</Shell>
-    </Suspense>
+    <div className={`${panelFont.variable} trm flex min-h-screen flex-col`}>
+      <Suspense
+        fallback={
+          <>
+            <div className="h-14 bg-toldo" />
+            <p className="px-8 pt-6 text-sm text-ink-2 max-md:px-4" role="status">
+              Cargando…
+            </p>
+          </>
+        }
+      >
+        <Shell>{children}</Shell>
+      </Suspense>
+    </div>
   );
 }
 
+type Supabase = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
+
+/** Contadores del toldo. Si una consulta falla, ese contador no se muestra. */
+async function navCounts(supabase: Supabase) {
+  const [demos, messages, terms, thread, unsent, sendAps] = await Promise.all([
+    supabase.from("demos").select("id", { count: "exact", head: true }).in("status", ["pending_approval", "approved"]),
+    supabase
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("direction", "outbound")
+      .eq("status", "pending_approval"),
+    supabase
+      .from("approvals")
+      .select("id", { count: "exact", head: true })
+      .eq("kind", "accept_terms")
+      .eq("status", "pending")
+      .is("consumed_at", null),
+    supabase
+      .from("messages")
+      .select("direction,status,created_at,sent_at,conversations(lead_id)")
+      .in("status", ["sent", "received"])
+      .order("created_at", { ascending: false })
+      .limit(1000),
+    supabase
+      .from("messages")
+      .select("id,status,created_at,followup_number,conversations(lead_id)")
+      .eq("direction", "outbound")
+      .eq("status", "pending_approval")
+      .limit(1000),
+    supabase.from("approvals").select("message_id,status").eq("kind", "send_message").is("consumed_at", null).in("status", ["pending", "approved"]),
+  ]);
+  return {
+    approvals: demos.error || messages.error || terms.error ? undefined : (demos.count ?? 0) + (messages.count ?? 0) + (terms.count ?? 0),
+    conversations:
+      thread.error || unsent.error || sendAps.error
+        ? undefined
+        : toAnswer(
+            (thread.data ?? []).map((m) => ({ ...m, lead_id: m.conversations?.lead_id })),
+            unsentRows(unsent.data ?? [], sendAps.data ?? []),
+          ).size,
+  };
+}
+
 async function Shell({ children }: { children: React.ReactNode }) {
-  const { user } = await requireAdmin();
-  const email = user.email ?? "";
+  const { supabase, user } = await requireAdmin();
+  const counts = await navCounts(supabase);
   return (
-    <div className="min-h-screen p-0 md:p-4">
-      <div className="mx-auto flex min-h-screen max-w-[1680px] overflow-hidden border-[var(--glass-edge)] bg-white/30 md:min-h-[calc(100vh-2rem)] md:rounded-[32px] md:border md:shadow-[0_40px_80px_-50px_rgba(110,70,45,0.55)] md:backdrop-blur-xl">
-        <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex h-[88px] items-center justify-between gap-3 px-4 md:px-8">
-            <form action="/leads" role="search" className="relative min-w-0 flex-1 sm:flex-none">
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground"
-                aria-hidden
-              />
-              <input
-                name="q"
-                type="search"
-                placeholder="Buscar prospecto…"
-                aria-label="Buscar prospecto"
-                className="field rounded-full pl-10 sm:w-72"
-              />
-            </form>
-            <form
-              action={logout}
-              className="panel flex items-center gap-3 rounded-full py-1.5 pl-1.5 pr-2"
-            >
-              <span
-                aria-hidden
-                className="flex size-9 items-center justify-center rounded-full bg-[image:var(--grad-copper)] text-sm font-medium uppercase text-white"
-              >
-                {email.charAt(0)}
-              </span>
-              <span className="hidden max-w-48 truncate text-sm font-medium sm:block">
-                {email}
-              </span>
-              <Button type="submit" variant="ghost" size="sm" className="rounded-full">
-                Salir
-              </Button>
-            </form>
-          </header>
-          <MobileNav />
-          <main className="min-w-0 flex-1 px-4 pb-10 pt-2 md:px-8">{children}</main>
-        </div>
-      </div>
-    </div>
+    <>
+      <a
+        href="#contenido"
+        className="sr-only z-30 rounded-control bg-action font-semibold text-ink focus:not-sr-only focus:fixed focus:top-1.5 focus:left-2 focus:px-4 focus:py-3"
+      >
+        Saltar al contenido
+      </a>
+      <Topbar counts={counts} email={user.email ?? ""} logout={logout} />
+      <main id="contenido" className="mx-auto w-full max-w-[1520px] min-w-0 flex-1 px-8 pt-6 pb-10 max-md:px-4 max-md:pt-4">
+        {children}
+      </main>
+    </>
   );
 }

@@ -151,7 +151,10 @@ export function initialContent(lead: LeadSeed, template: Template | null): DemoC
     hours: "",
     phone: lead.phone ?? "",
     whatsapp: "",
-    address: [lead.address, lead.city].filter(Boolean).join(", "),
+    address:
+      lead.address && lead.city && norm(lead.address).includes(norm(lead.city))
+        ? lead.address
+        : [lead.address, lead.city].filter(Boolean).join(", "),
     ctaLabel: "Llamar",
   };
 }

@@ -41,7 +41,8 @@ select lives_ok(
   $$insert into public.observations (lead_id, signal_code, value_bool, confidence, evidence_url)
     values ('c0000000-0000-0000-0000-000000000009', 'https', false, 'verified', 'https://obs.test/')$$,
   'admin inserta observación');
-select is((select count(*)::int from public.observations), 1, 'admin lee observaciones');
+-- Filtrado por el lead de prueba: la base local puede tener observaciones reales.
+select is((select count(*)::int from public.observations where lead_id = 'c0000000-0000-0000-0000-000000000009'), 1, 'admin lee observaciones');
 select is((select count(*)::int from public.signal_codes where code = 'https'), 1, 'admin ve el vocabulario');
 select throws_ok(
   $$insert into public.signal_codes (code, label, value_kind) values ('nueva', 'Nueva', 'bool')$$,

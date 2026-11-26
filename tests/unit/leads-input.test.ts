@@ -15,6 +15,12 @@ describe("toLeadInput", () => {
   it("sin web => has_website false", () => {
     expect(toLeadInput({ business_name: "X" })).toMatchObject({ lead: { has_website: false, domain: null } });
   });
+  it("una red social se guarda como enlace pero no es web propia", () => {
+    expect(toLeadInput({ business_name: "X", website_url: "https://www.instagram.com/cafe.x" })).toMatchObject({
+      lead: { website_url: "https://www.instagram.com/cafe.x", has_website: false, domain: null },
+    });
+    expect(toLeadInput({ business_name: "X", website_url: "linktr.ee/cafe" })).toMatchObject({ lead: { has_website: false, domain: null } });
+  });
 });
 
 describe("parseWebsite", () => {

@@ -1,4 +1,4 @@
-import { templateForCategory } from "@/lib/demos/templates";
+import { classifyWebsite, type WebPresence } from "./website";
 
 /** Señales verificadas de la web actual del lead; solo valores `verified` llegan al score. */
 export type WebSignals = {
@@ -19,8 +19,18 @@ export type ScoreInput = {
   phone: string | null;
   email: string | null;
   has_website: boolean | null;
+  /** Si está, manda sobre has_website: un Instagram cargado como web cuenta como «sin página». */
+  website_url?: string | null;
   web?: WebSignals | null;
+  /** Puntaje «web vieja» (0-100) de la última revisión verificada de la web propia (site-audit.ts). */
+  old_site_score?: number | null;
 };
+
+/** Desde este puntaje de revisión la web propia se considera claramente vieja. */
+export const OLD_SITE_THRESHOLD = 50;
+/** Tope de puntos por problemas de la web propia con la bonificación incluida: queda debajo de «No tiene web» (45). */
+const OWN_SITE_CAP = 40;
+const OLD_SITE_BONUS = 25;
 
 export type ScorePart = { label: string; points: number; earned: boolean };
 
@@ -57,22 +67,33 @@ export function webSignalsFrom(data: unknown): WebSignals | null {
   };
 }
 
+/** Presencia web del lead: la URL cargada manda; sin URL, el booleano; sin ninguno, desconocida. */
+export function webPresenceOf(l: Pick<ScoreInput, "has_website" | "website_url">): WebPresence | null {
+  if (l.website_url) return classifyWebsite(l.website_url);
+  if (l.has_website === false) return "none";
+  if (l.has_website === true) return "own";
+  return null;
+}
+
 /**
  * Qué tan fácil es venderle y mandarle una demo. Usa datos cargados del lead:
- * sin web propia (lo que vendemos), contacto directo y rubro con plantilla.
+ * sin web propia (lo que vendemos) y contacto directo. El rubro no suma: toda demo es a medida.
  * Si tiene web, suma por problemas verificados (sin HTTPS, no responsive, web
  * abandonada, sin schema) y por publicidad activa (señal de presupuesto).
+ * Solo redes o link-in-bio cuenta como «No tiene web». Una web propia claramente vieja
+ * (revisión ≥ OLD_SITE_THRESHOLD) suma una bonificación que nunca la pone por encima de un
+ * lead sin web con los mismos datos de contacto.
  */
 export function scoreParts(l: ScoreInput): ScorePart[] {
+  const presence = webPresenceOf(l);
   const parts: ScorePart[] = [
-    { label: "No tiene web", points: 35, earned: l.has_website === false },
-    { label: "Tiene teléfono", points: 20, earned: !!l.phone },
-    { label: "Rubro con plantilla", points: 20, earned: !!templateForCategory(l.category) },
+    { label: "No tiene web", points: 45, earned: presence === "none" || presence === "social_only" },
+    { label: "Tiene teléfono", points: 30, earned: !!l.phone },
     { label: "Tiene email", points: 10, earned: !!l.email },
     { label: "Tiene dirección", points: 10, earned: !!l.address },
     { label: "Tiene ciudad", points: 5, earned: !!l.city },
   ];
-  if (l.has_website === true && l.web) {
+  if (presence === "own" && l.web) {
     parts.push(
       { label: "Web sin HTTPS", points: 15, earned: l.web.https === false },
       { label: "Web no adaptada a celular", points: 15, earned: l.web.responsive === false },
@@ -86,6 +107,12 @@ export function scoreParts(l: ScoreInput): ScorePart[] {
     if (l.web.schema_markup != null) {
       parts.push({ label: "Sin schema SEO", points: 5, earned: !l.web.schema_markup });
     }
+  }
+  if (presence === "own" && typeof l.old_site_score === "number") {
+    const webPoints = parts.slice(5).reduce((n, p) => n + (p.earned ? p.points : 0), 0);
+    const earned = l.old_site_score >= OLD_SITE_THRESHOLD;
+    const room = Math.max(0, Math.min(OLD_SITE_BONUS, OWN_SITE_CAP - webPoints));
+    parts.push({ label: `Web propia vieja (revisión ${l.old_site_score}/100)`, points: earned ? room : OLD_SITE_BONUS, earned: earned && room > 0 });
   }
   return parts;
 }

@@ -8,6 +8,8 @@ agencia actual: su cliente ya valora tener web.
 | Señal verificada | Ángulo (ejemplo de primera línea) | Cautela |
 |---|---|---|
 | Sin web (`has_website: false`, sin URL) | «Les armé una propuesta de sitio, sin compromiso:» (default actual) | No afirmar «vi que no tienen web»: el dato viene de OSM y puede estar desactualizado. La propuesta habla por sí sola. |
+| Solo redes (`website_url` de Instagram/Facebook/WhatsApp, `has_website: false`) | Mismo default que sin web; se puede sumar «Vi que los encuentran por [red]; una página propia les deja mostrar todo en un lugar» | Nombrar solo la red que figura en la ficha. No decir que la red «no alcanza» ni criticar cómo la usan. |
+| Web vieja (`old_site_score` ≥ 50, `verified`) | Usar el motivo puntual de `old_site_signal`: «Su web dice © [año] y no se adapta al celular; les armé una versión actualizada» | Nombrar solo señales verificadas, con el dato tal cual (el año del ©, la falta de HTTPS). Sitio caído o estacionado: puede ser algo pasajero o que ya cerraron; volver a revisar antes de escribir y decirlo con cuidado («no pude abrir su web»), nunca «su web no existe». Revisión de más de 30 días: repetirla. |
 | Web sin HTTPS | «Vi que su sitio abre sin HTTPS; hoy los navegadores lo marcan como no confiable» | Verificado solo si `https: false` con confianza `verified`. |
 | Web no adaptada a celular | «Su sitio no está adaptado al celular, y la mayoría de sus clientes entran por ahí» | Ídem. |
 | Sitemap sin actualizar 3+ años | «Su última actualización registrada es de [año]; les dejé una versión actualizada» | Mostrar el año que declara el sitemap, no decir «desactualizada» sin más. |
@@ -21,7 +23,7 @@ agencia actual: su cliente ya valora tener web.
 ## Orden de combinaciones más fuertes
 
 1. Sin web + teléfono → caso ideal (score alto + plantilla disponible).
-2. Web sin HTTPS/no responsive → problema concreto y verificable.
+2. Web sin HTTPS/no responsive o web vieja verificada (revisión ≥ 50) → problema concreto y verificable.
 3. Web abandonada (3+ años) + agencia actual → «rediseño» con interlocutor que ya paga por esto.
 4. Ads activos + cualquier problema de la web → presupuesto + dolor.
 

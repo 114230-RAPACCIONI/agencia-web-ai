@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Skills de agentes: scripts y assets de terceros, no son código de la app.
+    ".claude/**",
+    // Maquetas del rediseño del panel, fuera de git.
+    ".impeccable/**",
   ]),
 ]);
 

@@ -130,3 +130,48 @@ export const albertSans = localFont({
   weight: "100 900",
   fallback: ["Arial", "sans-serif"],
 });
+
+export const kaiseiDecol = localFont({
+  src: "../../../app/fonts/KaiseiDecol-700-latin.woff2",
+  variable: "--font-kaisei",
+  weight: "700",
+  fallback: ["Georgia", "serif"],
+});
+
+export const ledger = localFont({
+  src: "../../../app/fonts/Ledger-latin.woff2",
+  variable: "--font-ledger",
+  weight: "400",
+  fallback: ["Georgia", "serif"],
+});
+
+export const buenard = localFont({
+  src: [
+    { path: "../../../app/fonts/Buenard-latin.woff2", weight: "400" },
+    { path: "../../../app/fonts/Buenard-700-latin.woff2", weight: "700" },
+  ],
+  variable: "--font-buenard",
+  fallback: ["Georgia", "serif"],
+});
+
+export const unifrakturCook = localFont({
+  src: "../../../app/fonts/UnifrakturCook-latin.woff2",
+  variable: "--font-unifraktur",
+  weight: "700",
+  fallback: ["Georgia", "serif"],
+});
+
+export const merriweather = localFont({
+  src: "../../../app/fonts/Merriweather-latin.woff2",
+  variable: "--font-merriweather",
+  weight: "300 900",
+  fallback: ["Georgia", "serif"],
+});
+
+export const petronaItalic = localFont({
+  src: "../../../app/fonts/Petrona-italic-latin.woff2",
+  variable: "--font-petrona",
+  weight: "100 900",
+  style: "italic",
+  fallback: ["Georgia", "serif"],
+});

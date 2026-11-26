@@ -62,7 +62,7 @@ describe("parseDimension / formatRate", () => {
   it("formatea porcentajes", () => {
     expect(formatRate(null)).toBe("—");
     expect(formatRate(0.8)).toBe("80 %");
-    expect(formatRate(0.025)).toBe("2.5 %");
+    expect(formatRate(0.025)).toBe("2,5 %");
   });
 });
 

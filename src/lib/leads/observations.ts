@@ -2,6 +2,7 @@
  * hasta que las lecturas (score, UI) se muden a esta tabla. Solo valores no nulos:
  * lo `invalid` no es un dato y no se almacena. */
 import type { Signal, WebProfile } from "./profile";
+import type { SiteAudit } from "./site-audit";
 
 export type ObservationRow = {
   lead_id: string;
@@ -55,4 +56,37 @@ export function observationsFromProfile(leadId: string, p: WebProfile): Observat
   text("contact_email", p.signals.contact_email);
 
   return rows;
+}
+
+/**
+ * Revisión «web vieja» → filas: el puntaje (num) y una fila de texto por señal con su evidencia
+ * («código: evidencia»). Todo verified: cada señal sale de un patrón concreto de la respuesta.
+ * Una revisión con error (URL inválida o bloqueada) no deja ningún dato.
+ */
+export function observationsFromAudit(leadId: string, a: SiteAudit): ObservationRow[] {
+  if (a.error) return [];
+  const evidence_url = a.final_url ?? a.url;
+  return [
+    { lead_id: leadId, signal_code: "old_site_score", value_num: a.score, confidence: "verified", evidence_url },
+    ...a.signals.map((s): ObservationRow => ({
+      lead_id: leadId,
+      signal_code: "old_site_signal",
+      value_text: `${s.code}: ${s.evidence}`.slice(0, 300),
+      confidence: "verified",
+      evidence_url,
+    })),
+  ];
+}
+
+type ObservedScore = { lead_id: string; signal_code: string; value_num: number | null; confidence: string; observed_at: string };
+
+/** Último puntaje «web vieja» verificado por lead. Las filas pueden venir en cualquier orden. */
+export function latestOldSiteScores(rows: readonly ObservedScore[] | null | undefined): Map<string, number> {
+  const best = new Map<string, { at: string; score: number }>();
+  for (const r of rows ?? []) {
+    if (r.signal_code !== "old_site_score" || r.confidence !== "verified" || typeof r.value_num !== "number") continue;
+    const prev = best.get(r.lead_id);
+    if (!prev || r.observed_at > prev.at) best.set(r.lead_id, { at: r.observed_at, score: Number(r.value_num) });
+  }
+  return new Map([...best].map(([id, v]) => [id, v.score]));
 }
